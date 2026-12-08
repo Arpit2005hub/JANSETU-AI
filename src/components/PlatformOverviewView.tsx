@@ -175,6 +175,26 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
           </div>
         </div>
 
+        {/* AI Integration Pending Notice */}
+        {geminiConfigured === false && (
+          <div className="mt-4 p-3.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span className="font-semibold font-mono">STATUS: AI Integration Pending (Demo Mode Active)</span>
+              <span className="mx-1.5">·</span>
+              <span>
+                All 7 domain pages, 16-language localization, and Assistant workflows run locally using clearly labelled sample demonstration outputs. Live Gemini AI integration can be enabled later by adding <code className="font-mono">GEMINI_API_KEY</code> on the backend.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              className="px-2.5 py-1 text-[11px] font-medium border border-amber-300 dark:border-amber-700 rounded bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 whitespace-nowrap shrink-0 self-start sm:self-center"
+            >
+              Configuration Guide
+            </button>
+          </div>
+        )}
+
         {/* Universal AI Quick Launcher */}
         <form onSubmit={handleQuickSubmit} className="mt-5">
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
@@ -267,22 +287,22 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
         </div>
 
         <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
-          <div className="text-xs text-slate-500 dark:text-slate-400">System Health</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">AI Configuration Status</div>
           <div className="mt-1 text-sm font-semibold font-mono flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
             {geminiConfigured ? (
               <>
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>READY</span>
+                <span>AI Integration Active</span>
               </>
             ) : (
               <>
                 <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>NO API KEY</span>
+                <span>AI Integration Pending</span>
               </>
             )}
           </div>
           <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Backend Express + Firestore
+            {geminiConfigured ? 'Live Gemini Server Key' : 'Demo Mode Samples · Ready'}
           </div>
         </div>
       </div>

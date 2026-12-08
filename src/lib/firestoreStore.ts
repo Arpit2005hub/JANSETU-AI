@@ -40,6 +40,7 @@ export async function syncUserProfile(prefs?: {
   preferredLanguage?: string;
   preferredTheme?: 'light' | 'dark';
 }): Promise<{ preferredLanguage?: string; preferredTheme?: 'light' | 'dark' } | null> {
+  if (!auth || !db) return null;
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return null;
   const userId = sanitizeId(user.uid);
@@ -82,6 +83,9 @@ export async function syncUserProfile(prefs?: {
 }
 
 export async function saveAnalysisToFirestore(record: AssistantRunRecord): Promise<void> {
+  if (!auth || !db) {
+    throw new Error('Cloud persistence is unavailable; saved for current browser session.');
+  }
   const user = auth.currentUser;
   if (!user || !user.emailVerified) {
     throw new Error('Verified Google sign-in is required to save analyses.');
@@ -121,6 +125,7 @@ export async function saveAnalysisToFirestore(record: AssistantRunRecord): Promi
 }
 
 export async function loadSavedAnalysesFromFirestore(): Promise<AssistantRunRecord[]> {
+  if (!auth || !db) return [];
   const user = auth.currentUser;
   if (!user) return [];
   const path = 'analyses';
@@ -198,6 +203,7 @@ export async function loadSavedAnalysesFromFirestore(): Promise<AssistantRunReco
 }
 
 export async function approveAnalysisActionInFirestore(analysisId: string): Promise<void> {
+  if (!auth || !db) return;
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return;
   const safeId = sanitizeId(analysisId);
@@ -212,6 +218,7 @@ export async function approveAnalysisActionInFirestore(analysisId: string): Prom
 }
 
 export async function deleteSavedAnalysisFromFirestore(analysisId: string): Promise<void> {
+  if (!auth || !db) return;
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return;
   const safeId = sanitizeId(analysisId);
@@ -224,6 +231,10 @@ export async function deleteSavedAnalysisFromFirestore(analysisId: string): Prom
 }
 
 export async function saveTestRunToFirestore(run: EvaluationRun): Promise<void> {
+  if (!auth || !db) {
+    throw new Error('Cloud persistence is unavailable in offline mode.');
+  }
+  const firestore = db;
   const user = auth.currentUser;
   if (!user || !user.emailVerified) {
     throw new Error('Verified Google sign-in is required to persist test runs.');
@@ -233,7 +244,7 @@ export async function saveTestRunToFirestore(run: EvaluationRun): Promise<void> 
   const runPath = `test_runs/${runId}`;
 
   try {
-    const runRef = doc(db, 'test_runs', runId);
+    const runRef = doc(firestore, 'test_runs', runId);
     await setDoc(runRef, {
       id: runId,
       ownerId: user.uid,
@@ -263,10 +274,10 @@ export async function saveTestRunToFirestore(run: EvaluationRun): Promise<void> 
       createdAt: serverTimestamp(),
     });
 
-    const batch = writeBatch(db);
+    const batch = writeBatch(firestore);
     run.results.slice(0, 100).forEach((res, idx) => {
       const resultId = sanitizeId(`${res.testCaseId}_${idx}`);
-      const resRef = doc(db, 'test_runs', runId, 'results', resultId);
+      const resRef = doc(firestore, 'test_runs', runId, 'results', resultId);
       batch.set(resRef, {
         id: resultId,
         runId,
@@ -298,6 +309,7 @@ export async function saveTestRunToFirestore(run: EvaluationRun): Promise<void> 
 export async function loadTestRunsFromFirestore(
   catalogCases: TestCase[],
 ): Promise<EvaluationRun[]> {
+  if (!auth || !db) return [];
   const user = auth.currentUser;
   if (!user) return [];
 
@@ -419,6 +431,9 @@ export async function saveCustomDatasetCaseToFirestore(params: {
   provenance: DatasetProvenance;
   testCase: TestCase;
 }): Promise<void> {
+  if (!auth || !db) {
+    throw new Error('Cloud persistence is unavailable.');
+  }
   const user = auth.currentUser;
   if (!user || !user.emailVerified) {
     throw new Error('Verified Google sign-in is required to save custom test cases.');
@@ -482,6 +497,7 @@ export async function saveCustomDatasetCaseToFirestore(params: {
 }
 
 export async function loadCustomDatasetCasesFromFirestore(): Promise<TestCase[]> {
+  if (!auth || !db) return [];
   const user = auth.currentUser;
   if (!user) return [];
 

@@ -1,11 +1,33 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { FirebaseApp, initializeApp } from 'firebase/app';
+import { Auth, getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { doc, Firestore, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+let app: FirebaseApp | null = null;
+let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
+let firebaseInitialized = false;
+
+try {
+  if (
+    firebaseConfig &&
+    typeof firebaseConfig.apiKey === 'string' &&
+    firebaseConfig.apiKey.length > 0 &&
+    typeof firebaseConfig.projectId === 'string' &&
+    firebaseConfig.projectId.length > 0
+  ) {
+    app = initializeApp(firebaseConfig);
+    dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    authInstance = getAuth(app);
+    firebaseInitialized = true;
+  }
+} catch (err) {
+  console.warn('Optional cloud persistence unavailable, continuing in local mode:', err);
+}
+
+export const db = dbInstance;
+export const auth = authInstance;
+export const isFirebaseConfigured = firebaseInitialized;
 export const googleAuthProvider = new GoogleAuthProvider();
 
 export enum OperationType {
@@ -42,13 +64,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        auth?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -61,12 +83,14 @@ export function handleFirestoreError(
 }
 
 export async function testFirestoreConnection(): Promise<{ connected: boolean; detail?: string }> {
+  if (!db) {
+    return { connected: false, detail: 'Cloud database not configured (optional)' };
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return { connected: true };
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Firestore client is offline. Please verify firebase-applet-config.json.');
       return { connected: false, detail: 'offline' };
     }
     // Missing permissions on /test/connection confirms live round-trip to Firestore server

@@ -31,6 +31,7 @@ interface TranslationOutput {
   uncertaintyNotes: string;
   latencyMs: number;
   tokensUsed: number;
+  isDemo?: boolean;
 }
 
 export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
@@ -173,6 +174,12 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           </button>
         </div>
 
+        {geminiConfigured === false && (
+          <div className="mt-4 p-3 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
+            <strong>AI Integration Pending · Demo Mode Active:</strong> UI localization across all 16 languages (including Urdu RTL) works offline with zero API keys. Translation preview returns clearly labelled sample text until <code className="font-mono">GEMINI_API_KEY</code> is added on the backend.
+          </div>
+        )}
+
         {/* Supported 16 Languages Quick Switcher */}
         <div className="mt-4">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
@@ -284,11 +291,15 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              disabled={loading || geminiConfigured === false}
+              disabled={loading}
               className="px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 inline-flex items-center gap-2"
             >
               <Play className="w-3.5 h-3.5" />
-              {loading ? t.common.analyzing : t.common.translate}
+              {loading
+                ? t.common.analyzing
+                : geminiConfigured === false
+                  ? `${t.common.translate} (Demo Preview)`
+                  : t.common.translate}
             </button>
             {attachedFile && (
               <button
@@ -313,6 +324,11 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
       {/* Side-by-Side Original vs Translated Comparison */}
       {result && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          {result.isDemo && (
+            <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-mono">
+              DEMO MODE — SAMPLE TRANSLATION PREVIEW (AI Integration Pending · Not live Gemini translation)
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 text-xs">
             <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
               <Languages className="w-4 h-4 text-blue-600 dark:text-blue-400" />

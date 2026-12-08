@@ -254,11 +254,15 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
             <div className="flex items-center gap-3">
               <button
                 type="submit"
-                disabled={loading || geminiConfigured === false}
-                className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                disabled={loading}
+                className="px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 <Play className="w-3.5 h-3.5" />
-                {loading ? 'Analyzing with Gemini...' : 'Run Live Verification'}
+                {loading
+                  ? 'Analyzing...'
+                  : geminiConfigured === false
+                    ? 'Run Demo Verification Sample'
+                    : 'Run Live Verification'}
               </button>
               {uploadedFile && (
                 <button

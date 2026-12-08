@@ -191,14 +191,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {geminiConfigured === false && (
-          <div className="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-md flex items-start gap-3 text-xs text-amber-900">
-            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <div className="mt-4 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-md flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium">
-                GEMINI_API_KEY is not configured on the backend server.
+              <p className="font-medium font-mono">
+                AI Integration Pending — Benchmark metrics remain NOT EVALUATED.
               </p>
-              <p className="mt-0.5 text-amber-800">
-                Metrics remain marked NOT EVALUATED. Configure GEMINI_API_KEY in Settings &gt; Secrets to run live Gemini evaluations. HTTP security probes, dataset management, and concurrency load tests remain operational.
+              <p className="mt-0.5 text-amber-800 dark:text-amber-300">
+                To prevent fabricated accuracy scores, live Gemini evaluation suites do not run without <code className="font-mono">GEMINI_API_KEY</code> on the backend. HTTP security probes, dataset management, concurrency load benchmarks, and Demo Mode Assistant workflows remain fully operational.
               </p>
             </div>
           </div>

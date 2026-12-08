@@ -229,8 +229,12 @@ export default function App() {
     refreshTelemetry();
   }, [refreshTelemetry]);
 
-  // Auth listener & Firestore sync
+  // Auth listener & Firestore sync (safe when optional DB credentials are absent)
   useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -300,6 +304,10 @@ export default function App() {
 
   const handleSignIn = async () => {
     setAuthError(null);
+    if (!auth) {
+      setAuthError('Cloud Sign-In is optional and not configured in this deployment.');
+      return;
+    }
     try {
       await signInWithPopup(auth, googleAuthProvider);
     } catch (err) {
@@ -308,6 +316,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    if (!auth) return;
     await signOut(auth);
   };
 
@@ -567,6 +576,18 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* AI Integration Status Badge */}
+            {geminiConfigured === false && (
+              <button
+                type="button"
+                onClick={() => setActivePage('settings')}
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-medium rounded border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 whitespace-nowrap"
+                title="Demo Mode active. Gemini API integration can be enabled later via backend environment variables."
+              >
+                <span>AI Integration Pending · Demo Mode</span>
+              </button>
+            )}
+
             {/* Global 16-Language Selector */}
             <div className="relative inline-flex items-center">
               <Globe className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute start-2.5 pointer-events-none" />

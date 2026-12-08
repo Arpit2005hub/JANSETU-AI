@@ -151,16 +151,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </select>
               </div>
             </div>
-            <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
-              Server API Key Status: {geminiConfigured ? 'CONFIGURED (Server-side only)' : 'NOT CONFIGURED'}
+            <div className="space-y-1.5 text-[11px] font-mono">
+              <div className={geminiConfigured ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-amber-700 dark:text-amber-400 font-semibold'}>
+                AI Status: {geminiConfigured ? 'AI Integration Active' : 'AI Integration Pending (Demo Mode)'}
+              </div>
+              <div className="text-slate-600 dark:text-slate-400 font-sans">
+                {geminiConfigured
+                  ? 'GEMINI_API_KEY is configured exclusively on the backend server.'
+                  : 'Running cleanly without GEMINI_API_KEY using clearly labelled demo samples. Gemini API integration can be enabled later by setting GEMINI_API_KEY in backend environment variables (Render / Secrets).'}
+              </div>
             </div>
           </div>
 
-          {/* Cloud Profile & Auth Status */}
+          {/* Cloud Profile & Optional Database Status */}
           <div className="p-4 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 space-y-3">
             <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
               <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>User Account & Firestore Sync</span>
+              <span>User Account & Optional Cloud Storage</span>
+            </div>
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              Supabase: Not Required (Browser & Express work standalone)
             </div>
             {user ? (
               <div className="space-y-2">
@@ -181,7 +191,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ) : (
               <div className="space-y-2">
                 <p className="text-slate-600 dark:text-slate-400">
-                  Sign in with Google to persist saved reports, custom datasets, language preferences, and evaluation runs in Firestore.
+                  All frontend workflows, 16-language localization, and Demo Mode operate without any external database credentials. Optional Google Sign-In persists reports to Firestore when configured.
                 </p>
                 <button
                   type="button"

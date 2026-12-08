@@ -86,6 +86,7 @@ export interface AssistantStructuredResult {
     requiresUserApprovalBeforeAction: boolean;
   };
   nextSteps: string[];
+  isDemo?: boolean;
 }
 
 export interface AssistantRunRecord {
@@ -106,6 +107,7 @@ export interface AssistantRunRecord {
   tokensUsed: number;
   estimatedCostUsd: number;
   userApprovedAction: boolean;
+  isDemo?: boolean;
   createdAt: string;
 }
 

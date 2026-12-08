@@ -398,9 +398,10 @@ export const AssistantAndDomainsView: React.FC<AssistantAndDomainsViewProps> = (
       }
 
       const structured = data.result as AssistantStructuredResult;
+      const isDemoResponse = Boolean(data.isDemo || structured.isDemo);
       const newRecord: AssistantRunRecord = {
         id: `anl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        title: `${DOMAIN_META[structured.understanding.domain]?.shortLabel ?? 'Universal'}: ${inputText.trim().slice(0, 52)}`,
+        title: `${isDemoResponse ? '[Demo] ' : ''}${DOMAIN_META[structured.understanding.domain]?.shortLabel ?? 'Universal'}: ${inputText.trim().slice(0, 48)}`,
         domain: structured.understanding.domain,
         modality,
         workflowTask,
@@ -416,6 +417,7 @@ export const AssistantAndDomainsView: React.FC<AssistantAndDomainsViewProps> = (
         tokensUsed: Number(data.tokensUsed ?? 0),
         estimatedCostUsd: Number(data.estimatedCostUsd ?? 0),
         userApprovedAction: false,
+        isDemo: isDemoResponse,
         createdAt: new Date().toISOString(),
       };
 
@@ -492,8 +494,8 @@ export const AssistantAndDomainsView: React.FC<AssistantAndDomainsViewProps> = (
         )}
 
         {geminiConfigured === false && (
-          <div className="mt-4 p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200">
-            GEMINI_API_KEY is not configured on the backend server. Configure it in Settings &gt; Secrets to run Gemini inference.
+          <div className="mt-4 p-3 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
+            <strong>AI Integration Pending · Demo Mode Active:</strong> Running without <code className="font-mono">GEMINI_API_KEY</code>. Submitting generates clearly labelled sample responses for demonstration only (not live Gemini output). Gemini API integration can be enabled later on the backend.
           </div>
         )}
 
@@ -692,11 +694,15 @@ export const AssistantAndDomainsView: React.FC<AssistantAndDomainsViewProps> = (
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="submit"
-              disabled={loading || geminiConfigured === false}
+              disabled={loading}
               className="px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 inline-flex items-center gap-2 whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" />
-              {loading ? t.common.analyzing : t.common.analyze}
+              {loading
+                ? t.common.analyzing
+                : geminiConfigured === false
+                  ? `${t.common.analyze} (Demo Mode)`
+                  : t.common.analyze}
             </button>
 
             {currentRecord && (
@@ -736,6 +742,20 @@ export const AssistantAndDomainsView: React.FC<AssistantAndDomainsViewProps> = (
       {/* Structured 7-Section Output */}
       {currentRecord && (
         <div dir={outputDir} className="space-y-4">
+          {currentRecord.isDemo && (
+            <div className="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-semibold font-mono">
+                  DEMO MODE — SAMPLE RESPONSE (AI Integration Pending)
+                </div>
+                <p className="mt-0.5">
+                  This is a sample demonstration response generated without live Gemini AI. It is not AI-verified or sourced from external databases. Add <code className="font-mono">GEMINI_API_KEY</code> on the backend later to enable live Gemini analysis.
+                </p>
+              </div>
+            </div>
+          )}
+
           {currentRecord.result.aiAnalysis.safetyAlert && (
             <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-xs text-red-900 dark:text-red-100 flex items-start gap-2.5">
               <ShieldAlert className="w-5 h-5 text-red-700 dark:text-red-400 shrink-0" />

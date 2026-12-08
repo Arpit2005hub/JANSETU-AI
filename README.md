@@ -79,27 +79,28 @@ English (`en`), Hindi (`hi`), Hinglish (`hinglish`), Bengali (`bn`), Marathi (`m
         └── ErrorBoundary.tsx
 ```
 
-## Local Setup & Commands
+## Local Setup & Zero-Key Demo Mode
+
+JANSETU AI starts and runs cleanly **without any external API keys**. When `GEMINI_API_KEY` is omitted, the platform displays **"AI Integration Pending"** and runs the Universal AI Assistant, all 7 domain pages, 16-language localization (including Urdu RTL), and translation preview in **Demo Mode** using clearly labelled sample responses.
 
 1. **Install dependencies**:
    ```bash
    npm install
    ```
-2. **Environment variables** (`.env.example`):
-   - `GEMINI_API_KEY`: Google Gemini API key (server-side only; never exposed to browser)
-   - `APP_URL`: Optional application URL
+2. **Environment variables** (optional — `.env.example`):
+   - `GEMINI_API_KEY`: Optional on backend; enables live Gemini AI when configured later.
+   - `PORT`: Server port (automatically provided by hosts such as Render; defaults to `3000`).
 3. **Run type-check, tests & Firestore rules lint**:
    ```bash
    npm run lint
    npm test
    npx eslint firestore.rules
    ```
-4. **Start development server (port 3000)**:
+4. **Start development server**:
    ```bash
    npm run dev
    ```
-5. **Production build & start**:
-   ```bash
-   npm run build
-   NODE_ENV=production npm start
-   ```
+5. **Single Render Web Service Deployment (Build & Start)**:
+   - **Build Command**: `npm install && npm run build`
+   - **Start Command**: `npm start`
+   - Express automatically reads `process.env.PORT` and serves the compiled Vite `dist/` bundle in production.
