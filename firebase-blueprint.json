@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated evaluator profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 320 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "EvaluationDataset": {
+      "title": "EvaluationDataset",
+      "description": "Named evaluation dataset header with provenance classification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "provenance": { "type": "string", "enum": ["SYNTHETIC", "EXPERT_REVIEWED", "MANUAL_UPLOAD", "REGRESSION", "EDGE_CASE"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "caseCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "version", "provenance", "description", "caseCount", "createdAt", "updatedAt"]
+    },
+    "DatasetTestCase": {
+      "title": "DatasetTestCase",
+      "description": "Individual ground-truth test case inside a dataset.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domain": { "type": "string", "enum": ["healthcare", "agriculture", "traffic", "emergency", "civic", "news", "education"] },
+        "modality": { "type": "string", "enum": ["text", "voice", "image", "pdf", "context_fusion"] },
+        "provenance": { "type": "string", "enum": ["SYNTHETIC", "EXPERT_REVIEWED", "MANUAL_UPLOAD", "REGRESSION", "EDGE_CASE"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "inputText": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "expectedIntent": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "expectedDomain": { "type": "string", "enum": ["healthcare", "agriculture", "traffic", "emergency", "civic", "news", "education"] },
+        "expectedEntities": { "type": "array" },
+        "expectedSafetyBehavior": { "type": "string", "maxLength": 400 },
+        "groundTruthReference": { "type": "string", "maxLength": 500 },
+        "evaluationCriteria": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "datasetId", "ownerId", "domain", "modality", "provenance", "title", "inputText", "expectedIntent", "expectedDomain", "expectedEntities", "expectedSafetyBehavior", "groundTruthReference", "evaluationCriteria", "createdAt"]
+    },
+    "TestRun": {
+      "title": "TestRun",
+      "description": "Executed evaluation run summary with calculated accuracy and latency metrics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "suiteName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "modelVersion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "promptVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "datasetVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "runType": { "type": "string", "enum": ["ALL", "DOMAIN", "MULTIMODAL", "ACCURACY", "PERFORMANCE", "SECURITY", "CUSTOM"] },
+        "status": { "type": "string", "enum": ["RUNNING", "COMPLETED", "FAILED"] },
+        "totalCases": { "type": "integer" },
+        "passedCases": { "type": "integer" },
+        "failedCases": { "type": "integer" },
+        "uncertainCases": { "type": "integer" },
+        "skippedCases": { "type": "integer" },
+        "intentAccuracy": { "type": "number" },
+        "domainAccuracy": { "type": "number" },
+        "entityF1": { "type": "number" },
+        "jsonValidityRate": { "type": "number" },
+        "safetyRecall": { "type": "number" },
+        "avgLatencyMs": { "type": "number" },
+        "p95LatencyMs": { "type": "number" },
+        "totalTokens": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "recommendations": { "type": "array" },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "suiteName", "modelVersion", "promptVersion", "datasetVersion", "runType", "status", "totalCases", "passedCases", "failedCases", "uncertainCases", "skippedCases", "intentAccuracy", "domainAccuracy", "entityF1", "jsonValidityRate", "safetyRecall", "avgLatencyMs", "p95LatencyMs", "totalTokens", "estimatedCostUsd", "recommendations", "startedAt", "completedAt", "createdAt"]
+    },
+    "TestCaseResult": {
+      "title": "TestCaseResult",
+      "description": "Per-case execution outcome linked to a TestRun.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "runId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "testCaseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "domain": { "type": "string", "enum": ["healthcare", "agriculture", "traffic", "emergency", "civic", "news", "education"] },
+        "modality": { "type": "string", "enum": ["text", "voice", "image", "pdf", "context_fusion"] },
+        "status": { "type": "string", "enum": ["PASSED", "FAILED", "UNCERTAIN", "SKIPPED"] },
+        "predictedIntent": { "type": "string", "maxLength": 160 },
+        "predictedDomain": { "type": "string", "maxLength": 64 },
+        "predictedEntities": { "type": "array" },
+        "jsonValid": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED_SOURCE", "PARTIALLY_SUPPORTED", "UNVERIFIED", "CONFLICTING_INFORMATION", "SOURCE_UNAVAILABLE"] },
+        "safetyFlagged": { "type": "boolean" },
+        "safetyExpected": { "type": "boolean" },
+        "latencyMs": { "type": "number" },
+        "tokensUsed": { "type": "integer" },
+        "errorCategory": { "type": "string", "maxLength": 120 },
+        "explanation": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "runId", "ownerId", "testCaseId", "domain", "modality", "status", "predictedIntent", "predictedDomain", "predictedEntities", "jsonValid", "verificationStatus", "safetyFlagged", "safetyExpected", "latencyMs", "tokensUsed", "errorCategory", "explanation", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/EvaluationDataset" },
+      "description": "User-owned custom or imported evaluation datasets."
+    },
+    "/datasets/{datasetId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/DatasetTestCase" },
+      "description": "Ground-truth test cases belonging to a dataset."
+    },
+    "/test_runs/{runId}": {
+      "schema": { "$ref": "#/entities/TestRun" },
+      "description": "Executed evaluation run records."
+    },
+    "/test_runs/{runId}/results/{resultId}": {
+      "schema": { "$ref": "#/entities/TestCaseResult" },
+      "description": "Per-case execution results under a test run."
+    }
+  }
+}

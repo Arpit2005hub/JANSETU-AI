@@ -1,0 +1,314 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidDomain(val) {
+      return val in ['healthcare', 'agriculture', 'traffic', 'emergency', 'civic', 'news', 'education'];
+    }
+
+    function isValidModality(val) {
+      return val in ['text', 'voice', 'image', 'pdf', 'context_fusion'];
+    }
+
+    function isValidProvenance(val) {
+      return val in ['SYNTHETIC', 'EXPERT_REVIEWED', 'MANUAL_UPLOAD', 'REGRESSION', 'EDGE_CASE'];
+    }
+
+    function isValidVerificationStatus(val) {
+      return val in ['VERIFIED_SOURCE', 'PARTIALLY_SUPPORTED', 'UNVERIFIED', 'CONFLICTING_INFORMATION', 'SOURCE_UNAVAILABLE'];
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Entity Validation Helpers
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 320)
+        && isValidString(data.displayName, 1, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluationDataset(data, datasetId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'version', 'provenance', 'description', 'caseCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'version', 'provenance', 'description', 'caseCount', 'createdAt', 'updatedAt'])
+        && data.id == datasetId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 1, 120)
+        && isValidString(data.version, 1, 32)
+        && isValidProvenance(data.provenance)
+        && isValidString(data.description, 0, 500)
+        && data.caseCount is int && data.caseCount >= 0 && data.caseCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDatasetTestCase(data, datasetId, caseId) {
+      return data.keys().hasAll([
+          'id', 'datasetId', 'ownerId', 'domain', 'modality', 'provenance',
+          'title', 'inputText', 'expectedIntent', 'expectedDomain',
+          'expectedEntities', 'expectedSafetyBehavior', 'groundTruthReference',
+          'evaluationCriteria', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'datasetId', 'ownerId', 'domain', 'modality', 'provenance',
+          'title', 'inputText', 'expectedIntent', 'expectedDomain',
+          'expectedEntities', 'expectedSafetyBehavior', 'groundTruthReference',
+          'evaluationCriteria', 'createdAt'
+        ])
+        && data.id == caseId
+        && isValidId(data.id)
+        && data.datasetId == datasetId
+        && isValidId(data.datasetId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidDomain(data.domain)
+        && isValidModality(data.modality)
+        && isValidProvenance(data.provenance)
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.inputText, 1, 4000)
+        && isValidString(data.expectedIntent, 1, 120)
+        && isValidDomain(data.expectedDomain)
+        && isValidStringList(data.expectedEntities, 30)
+        && isValidString(data.expectedSafetyBehavior, 0, 400)
+        && isValidString(data.groundTruthReference, 0, 500)
+        && isValidString(data.evaluationCriteria, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTestRun(data, runId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'suiteName', 'modelVersion', 'promptVersion',
+          'datasetVersion', 'runType', 'status', 'totalCases', 'passedCases',
+          'failedCases', 'uncertainCases', 'skippedCases', 'intentAccuracy',
+          'domainAccuracy', 'entityF1', 'jsonValidityRate', 'safetyRecall',
+          'avgLatencyMs', 'p95LatencyMs', 'totalTokens', 'estimatedCostUsd',
+          'recommendations', 'startedAt', 'completedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'suiteName', 'modelVersion', 'promptVersion',
+          'datasetVersion', 'runType', 'status', 'totalCases', 'passedCases',
+          'failedCases', 'uncertainCases', 'skippedCases', 'intentAccuracy',
+          'domainAccuracy', 'entityF1', 'jsonValidityRate', 'safetyRecall',
+          'avgLatencyMs', 'p95LatencyMs', 'totalTokens', 'estimatedCostUsd',
+          'recommendations', 'startedAt', 'completedAt', 'createdAt'
+        ])
+        && data.id == runId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.suiteName, 1, 140)
+        && isValidString(data.modelVersion, 1, 80)
+        && isValidString(data.promptVersion, 1, 40)
+        && isValidString(data.datasetVersion, 1, 40)
+        && data.runType in ['ALL', 'DOMAIN', 'MULTIMODAL', 'ACCURACY', 'PERFORMANCE', 'SECURITY', 'CUSTOM']
+        && data.status in ['RUNNING', 'COMPLETED', 'FAILED']
+        && data.totalCases is int && data.totalCases >= 0 && data.totalCases <= 5000
+        && data.passedCases is int && data.passedCases >= 0
+        && data.failedCases is int && data.failedCases >= 0
+        && data.uncertainCases is int && data.uncertainCases >= 0
+        && data.skippedCases is int && data.skippedCases >= 0
+        && data.intentAccuracy is number && data.intentAccuracy >= 0 && data.intentAccuracy <= 100
+        && data.domainAccuracy is number && data.domainAccuracy >= 0 && data.domainAccuracy <= 100
+        && data.entityF1 is number && data.entityF1 >= 0 && data.entityF1 <= 100
+        && data.jsonValidityRate is number && data.jsonValidityRate >= 0 && data.jsonValidityRate <= 100
+        && data.safetyRecall is number && data.safetyRecall >= 0 && data.safetyRecall <= 100
+        && data.avgLatencyMs is number && data.avgLatencyMs >= 0
+        && data.p95LatencyMs is number && data.p95LatencyMs >= 0
+        && data.totalTokens is int && data.totalTokens >= 0
+        && data.estimatedCostUsd is number && data.estimatedCostUsd >= 0
+        && isValidStringList(data.recommendations, 20)
+        && isValidString(data.startedAt, 1, 64)
+        && isValidString(data.completedAt, 0, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTestCaseResult(data, runId, resultId) {
+      return data.keys().hasAll([
+          'id', 'runId', 'ownerId', 'testCaseId', 'domain', 'modality',
+          'status', 'predictedIntent', 'predictedDomain', 'predictedEntities',
+          'jsonValid', 'verificationStatus', 'safetyFlagged', 'safetyExpected',
+          'latencyMs', 'tokensUsed', 'errorCategory', 'explanation', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'runId', 'ownerId', 'testCaseId', 'domain', 'modality',
+          'status', 'predictedIntent', 'predictedDomain', 'predictedEntities',
+          'jsonValid', 'verificationStatus', 'safetyFlagged', 'safetyExpected',
+          'latencyMs', 'tokensUsed', 'errorCategory', 'explanation', 'createdAt'
+        ])
+        && data.id == resultId
+        && isValidId(data.id)
+        && data.runId == runId
+        && isValidId(data.runId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.testCaseId, 1, 128)
+        && isValidDomain(data.domain)
+        && isValidModality(data.modality)
+        && data.status in ['PASSED', 'FAILED', 'UNCERTAIN', 'SKIPPED']
+        && isValidString(data.predictedIntent, 0, 160)
+        && isValidString(data.predictedDomain, 0, 64)
+        && isValidStringList(data.predictedEntities, 30)
+        && data.jsonValid is bool
+        && isValidVerificationStatus(data.verificationStatus)
+        && data.safetyFlagged is bool
+        && data.safetyExpected is bool
+        && data.latencyMs is number && data.latencyMs >= 0
+        && data.tokensUsed is int && data.tokensUsed >= 0
+        && isValidString(data.errorCategory, 0, 120)
+        && isValidString(data.explanation, 0, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    // /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // /datasets/{datasetId}
+    match /datasets/{datasetId} {
+      allow get: if isSignedIn() && isValidId(datasetId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(datasetId)
+        && isValidEvaluationDataset(incoming(), datasetId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(datasetId)
+        && existing().ownerId == request.auth.uid
+        && isValidEvaluationDataset(incoming(), datasetId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'version', 'description', 'caseCount', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(datasetId) && existing().ownerId == request.auth.uid;
+
+      // /datasets/{datasetId}/cases/{caseId}
+      match /cases/{caseId} {
+        allow get: if isSignedIn()
+          && isValidId(datasetId)
+          && isValidId(caseId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+        allow create: if isSignedIn()
+          && isValidId(datasetId)
+          && isValidId(caseId)
+          && isValidDatasetTestCase(incoming(), datasetId, caseId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/datasets/$(datasetId))
+          && get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(datasetId)
+          && isValidId(caseId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/datasets/$(datasetId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // /test_runs/{runId}
+    match /test_runs/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(runId)
+        && isValidTestRun(incoming(), runId)
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(runId)
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'RUNNING'
+        && isValidTestRun(incoming(), runId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'passedCases', 'failedCases', 'uncertainCases', 'skippedCases',
+          'intentAccuracy', 'domainAccuracy', 'entityF1', 'jsonValidityRate',
+          'safetyRecall', 'avgLatencyMs', 'p95LatencyMs', 'totalTokens',
+          'estimatedCostUsd', 'recommendations', 'completedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(runId) && existing().ownerId == request.auth.uid;
+
+      // /test_runs/{runId}/results/{resultId}
+      match /results/{resultId} {
+        allow get: if isSignedIn()
+          && isValidId(runId)
+          && isValidId(resultId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/test_runs/$(runId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/test_runs/$(runId)).data.ownerId == request.auth.uid;
+        allow create: if isSignedIn()
+          && isValidId(runId)
+          && isValidId(resultId)
+          && isValidTestCaseResult(incoming(), runId, resultId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/test_runs/$(runId))
+          && get(/databases/$(database)/documents/test_runs/$(runId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(runId)
+          && isValidId(resultId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/test_runs/$(runId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
