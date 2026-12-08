@@ -140,17 +140,17 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Verification & Trustworthiness Engine */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
         <div className="pb-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Trustworthiness & Source Verification Engine
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Never treats confident phrasing as verified truth. Evaluates evidence attribution, outdated circulars, conflicting claims, and source availability.
             </p>
           </div>
-          <div className="text-xs font-mono text-slate-700 tabular-nums">
+          <div className="text-xs font-mono text-slate-700 dark:text-slate-300 tabular-nums">
             {activeRun
               ? `Verification Match: ${activeRun.metrics.verificationAccuracy}% (${activeRun.results.filter((r) => r.verificationCorrect).length}/${activeRun.totalCases})`
               : 'Status: NOT EVALUATED'}
@@ -166,10 +166,10 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
               <div className={`text-[11px] font-mono font-semibold ${tier.tone}`}>
                 {tier.label}
               </div>
-              <div className="mt-1.5 text-xl font-mono font-semibold text-slate-900 tabular-nums">
+              <div className="mt-1.5 text-xl font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                 {activeRun ? tier.count : '—'}
               </div>
-              <p className="mt-1 text-[11px] text-slate-600 leading-snug">
+              <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
                 {tier.description}
               </p>
             </div>
@@ -178,12 +178,12 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
       </div>
 
       {/* Live Multimodal & Verification Sandbox */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
         <div className="pb-4 border-b border-slate-200">
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Live Multimodal Intake & Verification Probe
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Test real English/Hindi/Hinglish text, PDFs, images, or context fusion payloads directly against the backend Gemini pipeline with MIME/magic-byte validation.
           </p>
         </div>
@@ -192,13 +192,13 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
           <div className="lg:col-span-6 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Input Modality
                 </label>
                 <select
                   value={modality}
                   onChange={(e) => setModality(e.target.value as ModalityId)}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
                 >
                   <option value="text">Text (EN / HI / Hinglish)</option>
                   <option value="voice">Voice / ASR Transcript</option>
@@ -208,10 +208,10 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Optional Attachment (Max 5 MB)
                 </label>
-                <label className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 cursor-pointer flex items-center gap-2 truncate">
+                <label className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-2 truncate">
                   <FileUp className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
                     {uploadedFile ? uploadedFile.fileName : 'Attach Image / PDF / Audio'}
@@ -227,27 +227,27 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Unstructured Input Text / Prompt
               </label>
               <textarea
                 rows={4}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900"
                 placeholder="Enter English, Hindi, Hinglish, or noisy transcript text..."
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Context Fusion Metadata (Location, Weather, Source Dates)
               </label>
               <input
                 type="text"
                 value={contextNotes}
                 onChange={(e) => setContextNotes(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -264,7 +264,7 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setUploadedFile(null)}
-                  className="px-3 py-2 text-xs text-slate-600 hover:text-slate-900"
+                  className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100"
                 >
                   Clear Attachment
                 </button>
@@ -276,11 +276,11 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
             <div className="h-full border border-slate-200 rounded-md bg-slate-50 p-4 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
-                  <span className="text-xs font-semibold text-slate-800">
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     Structured Extraction & Verification Output
                   </span>
                   {output && (
-                    <span className="text-[11px] font-mono text-slate-600 tabular-nums">
+                    <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
                       {output.latencyMs} ms · {output.tokensUsed} tok · ${output.estimatedCostUsd}
                     </span>
                   )}
@@ -294,7 +294,7 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
                 )}
 
                 {!output && !error && (
-                  <div className="py-12 text-center text-xs text-slate-500">
+                  <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                     Submit a query or upload a file to inspect JANSETU AI's live structured output, verification status, and human-approval safety gate.
                   </div>
                 )}
@@ -304,14 +304,14 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
                     <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
                       <span>
                         Domain:{' '}
-                        <strong className="text-slate-900">
+                        <strong className="text-slate-900 dark:text-slate-100">
                           {String(output.structuredOutput.predictedDomain)}
                         </strong>
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
                         Status:{' '}
-                        <strong className="text-slate-900">
+                        <strong className="text-slate-900 dark:text-slate-100">
                           {String(output.structuredOutput.verificationStatus)}
                         </strong>
                       </span>
@@ -330,7 +330,7 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
                       </span>
                     </div>
 
-                    <pre className="p-3 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-800 overflow-x-auto max-h-64 overflow-y-auto">
+                    <pre className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded text-[11px] font-mono text-slate-800 dark:text-slate-200 overflow-x-auto max-h-64 overflow-y-auto">
                       {JSON.stringify(output.structuredOutput, null, 2)}
                     </pre>
                   </div>
@@ -339,8 +339,8 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
 
               {output && (
                 <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
-                  <div className="text-[11px] text-slate-600 inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-slate-700" />
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
                     Mandatory user approval gate active before external dispatch.
                   </div>
                   <button

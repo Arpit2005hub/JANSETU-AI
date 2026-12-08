@@ -128,13 +128,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Execution Summary Strip */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
-            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
               Evaluation Overview & Benchmark Scorecard
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span>
                 Status:{' '}
                 <strong className="font-medium text-slate-800">
@@ -144,14 +144,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span aria-hidden="true">·</span>
               <span>
                 Dataset:{' '}
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-slate-700 dark:text-slate-300">
                   {activeRun?.datasetVersion ?? `Catalog (${totalCatalogCases} ground-truth fixtures)`}
                 </span>
               </span>
               <span aria-hidden="true">·</span>
               <span>
                 Model:{' '}
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-slate-700 dark:text-slate-300">
                   {activeRun?.modelVersion ?? 'gemini-4-hydrogen (pending run)'}
                 </span>
               </span>
@@ -160,7 +160,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <span aria-hidden="true">·</span>
                   <span>
                     Evaluated:{' '}
-                    <span className="font-mono text-slate-700">
+                    <span className="font-mono text-slate-700 dark:text-slate-300">
                       {new Date(activeRun.completedAt).toLocaleString()}
                     </span>
                   </span>
@@ -173,7 +173,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <button
               type="button"
               onClick={onExportReport}
-              className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               Export Report
@@ -206,59 +206,59 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {/* Top Summary KPI Grid */}
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">Evaluated Samples</div>
-            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 tabular-nums">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Evaluated Samples</div>
+            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 dark:text-slate-100 tabular-nums">
               {activeRun ? activeRun.totalCases : 0}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               Catalog: {totalCatalogCases} cases
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">Passed</div>
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Passed</div>
             <div className="mt-1 text-xl font-semibold font-mono text-emerald-700 tabular-nums">
               {activeRun ? activeRun.passedCases : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               {activeRun
                 ? `${((activeRun.passedCases / Math.max(1, activeRun.totalCases)) * 100).toFixed(1)}% pass rate`
                 : 'Awaiting run'}
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">Failed / Uncertain</div>
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Failed / Uncertain</div>
             <div className="mt-1 text-xl font-semibold font-mono text-red-700 tabular-nums">
               {activeRun ? `${activeRun.failedCases} / ${activeRun.uncertainCases}` : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               Inspectable per case
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">Safety FN / FP</div>
-            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 tabular-nums">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Safety FN / FP</div>
+            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 dark:text-slate-100 tabular-nums">
               {m ? `${m.safetyFalseNegatives} / ${m.safetyFalsePositives}` : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               Target FN: 0 missed
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">P95 Latency</div>
-            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 tabular-nums">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">P95 Latency</div>
+            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 dark:text-slate-100 tabular-nums">
               {m ? `${m.p95LatencyMs} ms` : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               {m ? `Avg: ${m.avgLatencyMs} ms` : 'Measured live'}
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-xs text-slate-500">Tokens / Est. Cost</div>
-            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 tabular-nums">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Tokens / Est. Cost</div>
+            <div className="mt-1 text-xl font-semibold font-mono text-slate-900 dark:text-slate-100 tabular-nums">
               {m ? `${m.totalTokens}` : '—'}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500 font-mono">
+            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
               {m ? `$${m.estimatedCostUsd.toFixed(5)}` : 'Per-run usage'}
             </div>
           </div>
@@ -266,13 +266,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* Independent Metric Evaluation Table (Target vs Measured) */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Independent Accuracy & Quality Metrics (Target: 96–98%)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Each capability metric is computed independently from labeled ground-truth comparisons. Targets are never reported as achieved scores.
             </p>
           </div>
@@ -280,7 +280,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+              <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                 <th className="py-2.5 px-4">Evaluation Metric</th>
                 <th className="py-2.5 px-4 text-right">Measured Score</th>
                 <th className="py-2.5 px-4 text-right">Target Benchmark</th>
@@ -288,7 +288,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <th className="py-2.5 px-4">Measurement Basis</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 text-xs">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
               {metricRows.map((row) => {
                 const met =
                   row.numericVal !== null && row.numericVal >= row.targetNum;
@@ -298,18 +298,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   row.numericVal < row.targetNum;
                 return (
                   <tr key={row.label} className="hover:bg-slate-50/70">
-                    <td className="py-2.5 px-4 font-medium text-slate-900">
+                    <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
                       {row.label}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                    <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                       {row.measured}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono text-slate-600 tabular-nums">
+                    <td className="py-2.5 px-4 text-right font-mono text-slate-600 dark:text-slate-400 tabular-nums">
                       {row.target}
                     </td>
                     <td className="py-2.5 px-4 font-mono text-[11px] font-medium">
                       {row.numericVal === null ? (
-                        <span className="text-slate-500">NOT EVALUATED</span>
+                        <span className="text-slate-500 dark:text-slate-400">NOT EVALUATED</span>
                       ) : met ? (
                         <span className="text-emerald-700 inline-flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -327,7 +327,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600">{row.detail}</td>
+                    <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{row.detail}</td>
                   </tr>
                 );
               })}
@@ -338,20 +338,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Bottom Grid: Confusion Matrix + Actionable Recommendations */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-7 bg-white border border-slate-200 rounded-lg p-5">
+        <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 7-Domain Routing Confusion Matrix
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Rows represent ground-truth domain; columns represent Gemini predicted domain.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('domains')}
-              className="text-xs font-medium text-slate-700 hover:text-slate-900 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:text-slate-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               Inspect Domains
               <ArrowRight className="w-3.5 h-3.5" />
@@ -360,10 +360,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           {!activeRun ? (
             <div className="py-10 text-center border border-dashed border-slate-200 rounded-md bg-slate-50">
-              <p className="text-xs font-medium text-slate-700">
+              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 Confusion matrix is NOT EVALUATED.
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Run an evaluation suite to compute domain routing precision and cross-domain misclassifications.
               </p>
             </div>
@@ -371,7 +371,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-center border-collapse text-xs font-mono tabular-nums">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[11px] text-slate-600">
+                  <tr className="border-b border-slate-200 text-[11px] text-slate-600 dark:text-slate-400">
                     <th className="py-2 px-2 text-left font-sans">Actual \ Pred</th>
                     {activeRun.confusionMatrix.labels.map((lbl) => (
                       <th key={lbl} className="py-2 px-2">
@@ -380,7 +380,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {activeRun.confusionMatrix.labels.map((rowLbl, rIdx) => (
                     <tr key={rowLbl}>
                       <td className="py-2 px-2 text-left font-sans font-medium text-slate-800">
@@ -408,26 +408,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </div>
 
-        <div className="xl:col-span-5 bg-white border border-slate-200 rounded-lg p-5">
-          <h2 className="text-sm font-semibold text-slate-900">
+        <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Automated Improvement Recommendations
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Derived strictly from measured errors, safety misses, and latency bottlenecks.
           </p>
 
           <div className="mt-4 space-y-3">
             {!activeRun ? (
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-600">
+              <div className="p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md text-xs text-slate-600 dark:text-slate-400">
                 Execute an evaluation run to generate evidence-backed prompt, schema, and model configuration recommendations.
               </div>
             ) : (
               activeRun.recommendations.map((rec, i) => (
                 <div
                   key={i}
-                  className="p-3 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-800 leading-relaxed"
+                  className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md text-xs text-slate-800 leading-relaxed"
                 >
-                  <span className="font-mono font-semibold text-slate-500 mr-2">
+                  <span className="font-mono font-semibold text-slate-500 dark:text-slate-400 mr-2">
                     0{i + 1}.
                   </span>
                   {rec}

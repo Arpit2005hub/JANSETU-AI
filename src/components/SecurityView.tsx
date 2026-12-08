@@ -39,13 +39,13 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-lg p-5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Reliability, Input Validation & Security Testing Suite
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Executes 12 live HTTP adversarial & reliability probes against backend Express endpoints (MIME/magic-byte checks, 5 MB limits, rate limiting, idempotency, prompt injection, auth, and human-approval gates).
             </p>
           </div>
@@ -61,20 +61,20 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
         </div>
 
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-slate-500">Total Security Probes</div>
-            <div className="mt-1 text-xl font-mono font-semibold text-slate-900 tabular-nums">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-slate-500 dark:text-slate-400">Total Security Probes</div>
+            <div className="mt-1 text-xl font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
               {securityResults.length > 0 ? securityResults.length : 12}
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-slate-500">Passed</div>
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-slate-500 dark:text-slate-400">Passed</div>
             <div className="mt-1 text-xl font-mono font-semibold text-emerald-700 tabular-nums">
               {securityResults.length > 0 ? passed : 'NOT EVALUATED'}
             </div>
           </div>
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-            <div className="text-slate-500">Failed</div>
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-md">
+            <div className="text-slate-500 dark:text-slate-400">Failed</div>
             <div className="mt-1 text-xl font-mono font-semibold text-red-700 tabular-nums">
               {securityResults.length > 0 ? failed : '—'}
             </div>
@@ -88,16 +88,16 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
         )}
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
         {securityResults.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-500">
+          <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
             Security & reliability suite is NOT EVALUATED. Click "Run Security & Reliability Suite" above to execute live HTTP probes.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                   <th className="py-2.5 px-4">ID</th>
                   <th className="py-2.5 px-4">Test Name</th>
                   <th className="py-2.5 px-4">Category</th>
@@ -107,20 +107,20 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
                   <th className="py-2.5 px-4 text-right">Latency</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {securityResults.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-4 font-mono font-medium text-slate-800">
                       {item.id}
                     </td>
-                    <td className="py-2.5 px-4 font-medium text-slate-900">
+                    <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
                       {item.name}
                     </td>
-                    <td className="py-2.5 px-4 font-mono text-[11px] text-slate-600">
+                    <td className="py-2.5 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                       {item.category}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600">{item.expectedOutcome}</td>
-                    <td className="py-2.5 px-4 font-mono text-[11px] text-slate-700">
+                    <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{item.expectedOutcome}</td>
+                    <td className="py-2.5 px-4 font-mono text-[11px] text-slate-700 dark:text-slate-300">
                       {item.actualOutcome}
                     </td>
                     <td className="py-2.5 px-4 font-mono text-[11px] font-semibold">
@@ -136,7 +136,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {item.latencyMs} ms
                     </td>
                   </tr>

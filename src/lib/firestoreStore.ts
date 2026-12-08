@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -8,6 +9,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -18,6 +20,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { AssistantRunRecord } from '../types/assistant';
 import {
   CaseEvaluationResult,
   DatasetProvenance,
@@ -33,9 +36,12 @@ function sanitizeId(raw: string): string {
   return cleaned || `id_${Date.now()}`;
 }
 
-export async function syncUserProfile(): Promise<void> {
+export async function syncUserProfile(prefs?: {
+  preferredLanguage?: string;
+  preferredTheme?: 'light' | 'dark';
+}): Promise<{ preferredLanguage?: string; preferredTheme?: 'light' | 'dark' } | null> {
   const user = auth.currentUser;
-  if (!user || !user.emailVerified) return;
+  if (!user || !user.emailVerified) return null;
   const userId = sanitizeId(user.uid);
   const path = `users/${userId}`;
   try {
@@ -46,22 +52,174 @@ export async function syncUserProfile(): Promise<void> {
         uid: user.uid,
         email: (user.email ?? 'user@example.com').slice(0, 320),
         displayName: (user.displayName ?? user.email ?? 'Evaluator').slice(0, 120),
+        ...(prefs?.preferredLanguage ? { preferredLanguage: prefs.preferredLanguage } : {}),
+        ...(prefs?.preferredTheme ? { preferredTheme: prefs.preferredTheme } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      return prefs ?? null;
     } else {
+      const existing = snap.data();
       await setDoc(
         ref,
         {
           email: (user.email ?? 'user@example.com').slice(0, 320),
           displayName: (user.displayName ?? user.email ?? 'Evaluator').slice(0, 120),
+          ...(prefs?.preferredLanguage ? { preferredLanguage: prefs.preferredLanguage } : {}),
+          ...(prefs?.preferredTheme ? { preferredTheme: prefs.preferredTheme } : {}),
           updatedAt: serverTimestamp(),
         },
         { merge: true },
       );
+      return {
+        preferredLanguage: existing?.preferredLanguage as string | undefined,
+        preferredTheme: existing?.preferredTheme as 'light' | 'dark' | undefined,
+      };
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveAnalysisToFirestore(record: AssistantRunRecord): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Verified Google sign-in is required to save analyses.');
+  }
+  const analysisId = sanitizeId(record.id);
+  const path = `analyses/${analysisId}`;
+
+  try {
+    const ref = doc(db, 'analyses', analysisId);
+    await setDoc(ref, {
+      id: analysisId,
+      ownerId: user.uid,
+      title: record.title.slice(0, 180),
+      domain: record.domain,
+      modality: record.modality,
+      inputLanguage: record.inputLanguage.slice(0, 24),
+      outputLanguage: record.outputLanguage.slice(0, 24),
+      inputText: record.inputText.slice(0, 4000),
+      understandingSummary: record.result.understanding.summary.slice(0, 1000),
+      aiAnalysis: record.result.aiAnalysis.responseText.slice(0, 3000),
+      translatedOutput: record.result.aiAnalysis.translatedOutput.slice(0, 3000),
+      verificationStatus: record.result.evidenceAndReferences.verificationStatus,
+      verificationNote: record.result.evidenceAndReferences.verificationNotice.slice(0, 500),
+      confidenceLevel: record.result.confidenceAndLimitations.confidenceLevel,
+      extractedEntities: record.result.extractedInfo.entities.slice(0, 30).map((s) => s.slice(0, 120)),
+      missingInformation: record.result.extractedInfo.missingInformation.slice(0, 30).map((s) => s.slice(0, 120)),
+      recommendedActions: record.result.recommendedActions.actions.slice(0, 20).map((s) => s.slice(0, 240)),
+      nextSteps: record.result.nextSteps.slice(0, 20).map((s) => s.slice(0, 240)),
+      userApprovedAction: Boolean(record.userApprovedAction),
+      latencyMs: record.latencyMs,
+      tokensUsed: Math.max(0, Math.round(record.tokensUsed)),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function loadSavedAnalysesFromFirestore(): Promise<AssistantRunRecord[]> {
+  const user = auth.currentUser;
+  if (!user) return [];
+  const path = 'analyses';
+
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', user.uid),
+      orderBy('createdAt', 'desc'),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const createdAtTs = data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString();
+      return {
+        id: String(data.id),
+        title: String(data.title),
+        domain: data.domain as DomainId,
+        modality: data.modality as ModalityId,
+        inputLanguage: String(data.inputLanguage),
+        outputLanguage: String(data.outputLanguage),
+        inputText: String(data.inputText),
+        attachmentNames: [],
+        model: 'gemini-4-hydrogen',
+        promptVersion: 'v1.1-high-recall',
+        latencyMs: Number(data.latencyMs ?? 0),
+        tokensUsed: Number(data.tokensUsed ?? 0),
+        estimatedCostUsd: 0,
+        userApprovedAction: Boolean(data.userApprovedAction),
+        createdAt: createdAtTs,
+        result: {
+          understanding: {
+            detectedLanguage: String(data.inputLanguage),
+            intent: 'saved_analysis',
+            domain: data.domain as DomainId,
+            secondaryDomains: [],
+            summary: String(data.understandingSummary ?? ''),
+          },
+          extractedInfo: {
+            entities: Array.isArray(data.extractedEntities) ? data.extractedEntities : [],
+            dates: [],
+            keyFacts: [],
+            missingInformation: Array.isArray(data.missingInformation) ? data.missingInformation : [],
+          },
+          aiAnalysis: {
+            responseText: String(data.aiAnalysis ?? ''),
+            translatedOutput: String(data.translatedOutput ?? ''),
+            originalLanguageText: String(data.inputText ?? ''),
+            domainGuidanceNote: '',
+            safetyAlert: false,
+          },
+          evidenceAndReferences: {
+            verificationStatus: (data.verificationStatus ?? 'UNVERIFIED') as VerificationStatus,
+            verificationNotice: String(data.verificationNote ?? 'Not independently verified.'),
+            sources: [],
+            conflictingClaims: [],
+          },
+          confidenceAndLimitations: {
+            confidenceLevel: (data.confidenceLevel ?? 'MEDIUM') as 'HIGH' | 'MEDIUM' | 'LOW',
+            uncertaintyNotes: [],
+            limitations: [],
+          },
+          recommendedActions: {
+            actions: Array.isArray(data.recommendedActions) ? data.recommendedActions : [],
+            requiresUserApprovalBeforeAction: true,
+          },
+          nextSteps: Array.isArray(data.nextSteps) ? data.nextSteps : [],
+        },
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function approveAnalysisActionInFirestore(analysisId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) return;
+  const safeId = sanitizeId(analysisId);
+  const path = `analyses/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'analyses', safeId), {
+      userApprovedAction: true,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteSavedAnalysisFromFirestore(analysisId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) return;
+  const safeId = sanitizeId(analysisId);
+  const path = `analyses/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'analyses', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -105,7 +263,6 @@ export async function saveTestRunToFirestore(run: EvaluationRun): Promise<void> 
       createdAt: serverTimestamp(),
     });
 
-    // Save per-case results in batches
     const batch = writeBatch(db);
     run.results.slice(0, 100).forEach((res, idx) => {
       const resultId = sanitizeId(`${res.testCaseId}_${idx}`);
@@ -233,7 +390,6 @@ export async function loadTestRunsFromFirestore(
         results: caseResults,
       });
 
-      // Preserve exact stored top-level aggregated metrics from live execution
       reconstructed.metrics.intentAccuracy = Number(data.intentAccuracy ?? reconstructed.metrics.intentAccuracy);
       reconstructed.metrics.domainAccuracy = Number(data.domainAccuracy ?? reconstructed.metrics.domainAccuracy);
       reconstructed.metrics.entityF1 = Number(data.entityF1 ?? reconstructed.metrics.entityF1);

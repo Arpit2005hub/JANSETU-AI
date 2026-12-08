@@ -2,16 +2,54 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated evaluator profile stored privately per user.",
+      "description": "Authenticated user profile and UI preferences stored privately per user.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "maxLength": 320 },
         "displayName": { "type": "string", "maxLength": 120 },
+        "preferredLanguage": { "type": "string", "maxLength": 16 },
+        "preferredTheme": { "type": "string", "enum": ["light", "dark"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "SavedAnalysis": {
+      "title": "SavedAnalysis",
+      "description": "User-saved multilingual multimodal analysis and report record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "domain": { "type": "string", "enum": ["healthcare", "agriculture", "traffic", "emergency", "civic", "news", "education"] },
+        "modality": { "type": "string", "enum": ["text", "voice", "image", "pdf", "context_fusion"] },
+        "inputLanguage": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "outputLanguage": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "inputText": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "understandingSummary": { "type": "string", "maxLength": 1000 },
+        "aiAnalysis": { "type": "string", "maxLength": 3000 },
+        "translatedOutput": { "type": "string", "maxLength": 3000 },
+        "verificationStatus": { "type": "string", "enum": ["VERIFIED_SOURCE", "PARTIALLY_SUPPORTED", "UNVERIFIED", "CONFLICTING_INFORMATION", "SOURCE_UNAVAILABLE"] },
+        "verificationNote": { "type": "string", "maxLength": 500 },
+        "confidenceLevel": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "extractedEntities": { "type": "array" },
+        "missingInformation": { "type": "array" },
+        "recommendedActions": { "type": "array" },
+        "nextSteps": { "type": "array" },
+        "userApprovedAction": { "type": "boolean" },
+        "latencyMs": { "type": "number" },
+        "tokensUsed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerId", "title", "domain", "modality", "inputLanguage", "outputLanguage",
+        "inputText", "understandingSummary", "aiAnalysis", "translatedOutput",
+        "verificationStatus", "verificationNote", "confidenceLevel", "extractedEntities",
+        "missingInformation", "recommendedActions", "nextSteps", "userApprovedAction",
+        "latencyMs", "tokensUsed", "createdAt"
+      ]
     },
     "EvaluationDataset": {
       "title": "EvaluationDataset",
@@ -118,7 +156,11 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profile documents keyed by Firebase Auth UID."
+      "description": "Private user profile and language/theme preferences keyed by Firebase Auth UID."
+    },
+    "/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/SavedAnalysis" },
+      "description": "User-saved multilingual multimodal analyses and reports."
     },
     "/datasets/{datasetId}": {
       "schema": { "$ref": "#/entities/EvaluationDataset" },

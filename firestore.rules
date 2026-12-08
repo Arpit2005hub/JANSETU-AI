@@ -51,14 +51,57 @@ service cloud.firestore {
     // Entity Validation Helpers
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredLanguage', 'preferredTheme', 'createdAt', 'updatedAt'])
         && data.uid == request.auth.uid
         && data.uid == userId
         && isValidId(data.uid)
         && isValidString(data.email, 3, 320)
         && isValidString(data.displayName, 1, 120)
+        && (!('preferredLanguage' in data) || isValidString(data.preferredLanguage, 1, 16))
+        && (!('preferredTheme' in data) || data.preferredTheme in ['light', 'dark'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedAnalysis(data, analysisId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'domain', 'modality', 'inputLanguage', 'outputLanguage',
+          'inputText', 'understandingSummary', 'aiAnalysis', 'translatedOutput',
+          'verificationStatus', 'verificationNote', 'confidenceLevel', 'extractedEntities',
+          'missingInformation', 'recommendedActions', 'nextSteps', 'userApprovedAction',
+          'latencyMs', 'tokensUsed', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'domain', 'modality', 'inputLanguage', 'outputLanguage',
+          'inputText', 'understandingSummary', 'aiAnalysis', 'translatedOutput',
+          'verificationStatus', 'verificationNote', 'confidenceLevel', 'extractedEntities',
+          'missingInformation', 'recommendedActions', 'nextSteps', 'userApprovedAction',
+          'latencyMs', 'tokensUsed', 'createdAt'
+        ])
+        && data.id == analysisId
+        && isValidId(data.id)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 1, 180)
+        && isValidDomain(data.domain)
+        && isValidModality(data.modality)
+        && isValidString(data.inputLanguage, 1, 24)
+        && isValidString(data.outputLanguage, 1, 24)
+        && isValidString(data.inputText, 1, 4000)
+        && isValidString(data.understandingSummary, 0, 1000)
+        && isValidString(data.aiAnalysis, 0, 3000)
+        && isValidString(data.translatedOutput, 0, 3000)
+        && isValidVerificationStatus(data.verificationStatus)
+        && isValidString(data.verificationNote, 0, 500)
+        && data.confidenceLevel in ['HIGH', 'MEDIUM', 'LOW']
+        && isValidStringList(data.extractedEntities, 30)
+        && isValidStringList(data.missingInformation, 30)
+        && isValidStringList(data.recommendedActions, 20)
+        && isValidStringList(data.nextSteps, 20)
+        && data.userApprovedAction is bool
+        && data.latencyMs is number && data.latencyMs >= 0
+        && data.tokensUsed is int && data.tokensUsed >= 0
+        && data.createdAt is timestamp;
     }
 
     function isValidEvaluationDataset(data, datasetId) {
@@ -211,8 +254,27 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'preferredLanguage', 'preferredTheme', 'updatedAt']);
       allow delete: if false;
+    }
+
+    // /analyses/{analysisId}
+    match /analyses/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(analysisId)
+        && isValidSavedAnalysis(incoming(), analysisId)
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(analysisId)
+        && existing().ownerId == request.auth.uid
+        && isValidSavedAnalysis(incoming(), analysisId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['userApprovedAction', 'title']);
+      allow delete: if isSignedIn() && isValidId(analysisId) && existing().ownerId == request.auth.uid;
     }
 
     // /datasets/{datasetId}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -7,37 +7,68 @@ import {
 } from 'firebase/auth';
 import {
   Activity,
-  Database,
+  Bell,
+  Bot,
+  Car,
+  FileText,
+  FlaskConical,
+  Globe,
+  GraduationCap,
+  HeartPulse,
+  Landmark,
+  Languages,
   LayoutDashboard,
-  Layers,
   LogIn,
   LogOut,
   Menu,
-  Play,
+  Moon,
+  Newspaper,
+  Settings,
   ShieldCheck,
-  ShieldAlert,
+  Siren,
+  Sprout,
+  Sun,
   X,
 } from 'lucide-react';
-import { DatasetsAndHistoryView } from './components/DatasetsAndHistoryView';
-import { DomainsAndModalitiesView } from './components/DomainsAndModalitiesView';
-import { OverviewView } from './components/OverviewView';
+import { AssistantAndDomainsView } from './components/AssistantAndDomainsView';
+import { EvaluationLabView } from './components/EvaluationLabView';
+import { MultilingualCenterView } from './components/MultilingualCenterView';
 import { PerformanceView } from './components/PerformanceView';
-import { SecurityView } from './components/SecurityView';
-import { TrustAndSandboxView } from './components/TrustAndSandboxView';
+import {
+  PlatformOverviewView,
+  TelemetrySummary,
+} from './components/PlatformOverviewView';
+import { ReportsAndHistoryView } from './components/ReportsAndHistoryView';
+import { SettingsView } from './components/SettingsView';
+import { VerificationCenterView } from './components/VerificationCenterView';
 import { BENCHMARK_TEST_CASES } from './data/benchmarkDatasets';
+import {
+  getLanguageMeta,
+  getTranslation,
+  SUPPORTED_LANGUAGES,
+} from './i18n/translations';
 import {
   auth,
   googleAuthProvider,
   testFirestoreConnection,
 } from './lib/firebase';
 import {
+  approveAnalysisActionInFirestore,
+  deleteSavedAnalysisFromFirestore,
   loadCustomDatasetCasesFromFirestore,
+  loadSavedAnalysesFromFirestore,
   loadTestRunsFromFirestore,
+  saveAnalysisToFirestore,
   saveCustomDatasetCaseToFirestore,
   saveTestRunToFirestore,
   syncUserProfile,
 } from './lib/firestoreStore';
 import { buildEvaluationMarkdownReport } from './lib/reportGenerator';
+import {
+  AssistantRunRecord,
+  LanguageCode,
+  PageId,
+} from './types/assistant';
 import {
   DEFAULT_ACCURACY_TARGETS,
   DomainId,
@@ -49,29 +80,83 @@ import {
   TestCase,
 } from './types/evaluation';
 
-type TabId =
-  | 'overview'
-  | 'domains'
-  | 'trust'
-  | 'performance'
-  | 'security'
-  | 'datasets';
-
-const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof LayoutDashboard }> = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'domains', label: 'Domains & Modalities', icon: Layers },
-  { id: 'trust', label: 'Trust & Verification', icon: ShieldCheck },
-  { id: 'performance', label: 'Performance & Cost', icon: Activity },
-  { id: 'security', label: 'Security & Reliability', icon: ShieldAlert },
-  { id: 'datasets', label: 'Datasets & History', icon: Database },
+const SIDEBAR_GROUPS: Array<{
+  title: string;
+  items: Array<{ id: PageId; icon: typeof LayoutDashboard }>;
+}> = [
+  {
+    title: 'Platform',
+    items: [
+      { id: 'overview', icon: LayoutDashboard },
+      { id: 'assistant', icon: Bot },
+    ],
+  },
+  {
+    title: 'Domain Intelligence',
+    items: [
+      { id: 'healthcare', icon: HeartPulse },
+      { id: 'agriculture', icon: Sprout },
+      { id: 'education', icon: GraduationCap },
+      { id: 'emergency', icon: Siren },
+      { id: 'traffic', icon: Car },
+      { id: 'civic', icon: Landmark },
+      { id: 'news', icon: Newspaper },
+    ],
+  },
+  {
+    title: 'Language, Trust & Ops',
+    items: [
+      { id: 'multilingual', icon: Languages },
+      { id: 'verification', icon: ShieldCheck },
+      { id: 'evaluation', icon: FlaskConical },
+      { id: 'performance', icon: Activity },
+      { id: 'reports', icon: FileText },
+      { id: 'settings', icon: Settings },
+    ],
+  },
 ];
 
+const STORAGE_LANG_KEY = 'jansetu_language_v1';
+const STORAGE_THEME_KEY = 'jansetu_theme_v1';
+
+interface NotificationItem {
+  id: string;
+  message: string;
+  time: string;
+  unread: boolean;
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activePage, setActivePage] = useState<PageId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Backend capability state
+  // Language & Theme preferences (persisted in localStorage + Firestore)
+  const [language, setLanguage] = useState<LanguageCode>(() => {
+    const saved = localStorage.getItem(STORAGE_LANG_KEY) as LanguageCode | null;
+    return saved && SUPPORTED_LANGUAGES.some((l) => l.code === saved) ? saved : 'en';
+  });
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem(STORAGE_THEME_KEY);
+    return saved === 'dark' ? 'dark' : 'light';
+  });
+
+  // Quick launcher handoff into Universal AI Assistant
+  const [assistantInitialQuery, setAssistantInitialQuery] = useState<{
+    text: string;
+    domainMode: 'auto' | DomainId;
+    key: number;
+  } | null>(null);
+
+  // Notifications & Recent Activity
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [recentActivity, setRecentActivity] = useState<
+    Array<{ id: string; label: string; time: string }>
+  >([]);
+
+  // Backend capability & telemetry state
   const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetrySummary | null>(null);
   const [selectedModel, setSelectedModel] = useState('gemini-4-hydrogen');
   const [selectedPromptVersion, setSelectedPromptVersion] = useState('v1.1-high-recall');
 
@@ -80,7 +165,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  // Evaluation state (no fabricated runs on initial load!)
+  // Application data state (saved analyses + evaluation runs)
+  const [savedAnalyses, setSavedAnalyses] = useState<AssistantRunRecord[]>([]);
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [catalogCases, setCatalogCases] = useState<TestCase[]>(BENCHMARK_TEST_CASES);
   const [runs, setRuns] = useState<EvaluationRun[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -91,10 +178,46 @@ export default function App() {
   const [evalBannerError, setEvalBannerError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
-  // Check backend health & Firestore connectivity on boot
+  const t = getTranslation(language);
+  const langMeta = getLanguageMeta(language);
+
+  // Apply RTL/LTR & Dark Mode on document root
+  useEffect(() => {
+    document.documentElement.dir = langMeta.dir;
+    document.documentElement.lang = language === 'hinglish' ? 'hi' : language;
+    localStorage.setItem(STORAGE_LANG_KEY, language);
+  }, [language, langMeta.dir]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem(STORAGE_THEME_KEY, theme);
+  }, [theme]);
+
+  const recordActivity = useCallback((label: string) => {
+    const time = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const id = `act_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    setRecentActivity((prev) => [{ id, label, time }, ...prev].slice(0, 20));
+    setNotifications((prev) => [{ id, message: label, time, unread: true }, ...prev].slice(0, 20));
+  }, []);
+
+  const refreshTelemetry = useCallback(async () => {
+    try {
+      const res = await fetch('/api/telemetry');
+      if (res.ok) {
+        const data = (await res.json()) as TelemetrySummary;
+        setTelemetry(data);
+      }
+    } catch {
+      // Ignore offline telemetry fetch errors
+    }
+  }, []);
+
+  // Boot health & telemetry check
   useEffect(() => {
     testFirestoreConnection().catch(() => {});
-
     fetch('/api/health')
       .then((res) => res.json())
       .then((data) => {
@@ -103,20 +226,39 @@ export default function App() {
       .catch(() => {
         setGeminiConfigured(false);
       });
-  }, []);
+    refreshTelemetry();
+  }, [refreshTelemetry]);
 
-  // Auth listener & Firestore data sync
+  // Auth listener & Firestore sync
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser && nextUser.emailVerified) {
         try {
-          await syncUserProfile();
-          const [storedCases, storedRuns] = await Promise.all([
+          const prefs = await syncUserProfile();
+          if (
+            prefs?.preferredLanguage &&
+            SUPPORTED_LANGUAGES.some((l) => l.code === prefs.preferredLanguage)
+          ) {
+            setLanguage(prefs.preferredLanguage as LanguageCode);
+          }
+          if (prefs?.preferredTheme === 'light' || prefs?.preferredTheme === 'dark') {
+            setTheme(prefs.preferredTheme);
+          }
+
+          const [storedAnalyses, storedCases, storedRuns] = await Promise.all([
+            loadSavedAnalysesFromFirestore(),
             loadCustomDatasetCasesFromFirestore(),
             loadTestRunsFromFirestore(BENCHMARK_TEST_CASES),
           ]);
+
+          if (storedAnalyses.length > 0) {
+            setSavedAnalyses((prev) => {
+              const ids = new Set(prev.map((a) => a.id));
+              return [...prev, ...storedAnalyses.filter((a) => !ids.has(a.id))];
+            });
+          }
           if (storedCases.length > 0) {
             setCatalogCases((prev) => {
               const ids = new Set(prev.map((c) => c.id));
@@ -134,13 +276,27 @@ export default function App() {
           }
         } catch (err) {
           setSyncNotice(
-            err instanceof Error ? err.message : 'Unable to load saved runs from Firestore.',
+            err instanceof Error ? err.message : 'Unable to sync records from Firestore.',
           );
         }
       }
     });
     return unsub;
   }, []);
+
+  const handleLanguageChange = async (nextLang: LanguageCode) => {
+    setLanguage(nextLang);
+    if (user && user.emailVerified) {
+      syncUserProfile({ preferredLanguage: nextLang }).catch(() => {});
+    }
+  };
+
+  const handleThemeChange = async (nextTheme: 'light' | 'dark') => {
+    setTheme(nextTheme);
+    if (user && user.emailVerified) {
+      syncUserProfile({ preferredTheme: nextTheme }).catch(() => {});
+    }
+  };
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -156,6 +312,48 @@ export default function App() {
   };
 
   const activeRun = runs.find((r) => r.id === activeRunId) ?? runs[0] ?? null;
+
+  const handleSaveAnalysis = async (record: AssistantRunRecord) => {
+    setSavedAnalyses((prev) => [record, ...prev.filter((r) => r.id !== record.id)]);
+    setSelectedReportId(record.id);
+    if (user && user.emailVerified) {
+      try {
+        await saveAnalysisToFirestore(record);
+        setSyncNotice(`Analysis "${record.title.slice(0, 32)}" synced to Firestore.`);
+      } catch (err) {
+        setSyncNotice(
+          err instanceof Error ? err.message : 'Saved locally; Firestore sync failed.',
+        );
+      }
+    } else {
+      setSyncNotice('Saved for current session. Sign in with Google to persist reports to Firestore.');
+    }
+    refreshTelemetry();
+  };
+
+  const handleApproveAction = async (recordId: string) => {
+    setSavedAnalyses((prev) =>
+      prev.map((r) => (r.id === recordId ? { ...r, userApprovedAction: true } : r)),
+    );
+    if (user && user.emailVerified) {
+      approveAnalysisActionInFirestore(recordId).catch(() => {});
+    }
+  };
+
+  const handleDeleteAnalysis = async (recordId: string) => {
+    setSavedAnalyses((prev) => prev.filter((r) => r.id !== recordId));
+    if (selectedReportId === recordId) setSelectedReportId(null);
+    if (user && user.emailVerified) {
+      try {
+        await deleteSavedAnalysisFromFirestore(recordId);
+        setSyncNotice('Report deleted from Firestore.');
+      } catch (err) {
+        setSyncNotice(
+          err instanceof Error ? err.message : 'Deleted locally; Firestore deletion failed.',
+        );
+      }
+    }
+  };
 
   const executeEvaluation = async (params: {
     suiteName: string;
@@ -197,6 +395,8 @@ export default function App() {
       const run = data as EvaluationRun;
       setRuns((prev) => [run, ...prev]);
       setActiveRunId(run.id);
+      recordActivity(`Completed ${run.suiteName} (${run.passedCases}/${run.totalCases} pass)`);
+      refreshTelemetry();
 
       if (user && user.emailVerified) {
         try {
@@ -245,156 +445,225 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const currentSectionTitle =
-    NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? 'Overview';
+  const unreadCount = notifications.filter((n) => n.unread).length;
+  const currentSectionTitle = t.nav[activePage];
+
+  const renderNavLinks = (closeOnSelect: boolean) => (
+    <nav className="flex-1 p-3 space-y-5 overflow-y-auto">
+      {SIDEBAR_GROUPS.map((group) => (
+        <div key={group.title}>
+          <div className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {group.title}
+          </div>
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePage(item.id);
+                    if (closeOnSelect) setMobileMenuOpen(false);
+                  }}
+                  className={`w-full px-3 py-2 text-xs font-medium rounded-md flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t.nav[item.id]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+
+  const isDomainPage = (
+    page: PageId,
+  ): page is DomainId =>
+    page === 'healthcare' ||
+    page === 'agriculture' ||
+    page === 'education' ||
+    page === 'emergency' ||
+    page === 'traffic' ||
+    page === 'civic' ||
+    page === 'news';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-64 bg-white border-r border-slate-200 shrink-0">
-        <div className="h-14 px-5 flex items-center border-b border-slate-200">
-          <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
-            JANSETU AI
-          </span>
-        </div>
-
-        <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full px-3 py-2 text-xs font-medium rounded-md flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Model & Prompt Configuration for Regression Testing */}
-        <div className="p-4 border-t border-slate-200 space-y-3 text-xs">
-          <div className="font-semibold text-slate-800">
-            Evaluation Configuration
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-500 mb-1">
-              Target Model
-            </label>
-            <select
-              aria-label="Target Gemini model"
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded text-slate-800"
-            >
-              <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
-              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-500 mb-1">
-              Prompt Version
-            </label>
-            <select
-              aria-label="Prompt version"
-              value={selectedPromptVersion}
-              onChange={(e) => setSelectedPromptVersion(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded text-slate-800"
-            >
-              <option value="v1.1-high-recall">v1.1-high-recall</option>
-              <option value="v1.0-strict">v1.0-strict</option>
-            </select>
+      <aside className="hidden lg:flex lg:flex-col w-64 bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 shrink-0 no-print">
+        <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-md bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center font-mono text-xs font-bold shrink-0">
+              JS
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
+                JANSETU AI
+              </div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                16 Languages · 7 Domains
+              </div>
+            </div>
           </div>
         </div>
+
+        {renderNavLinks(false)}
       </aside>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-900/50"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-64 max-w-full bg-white h-full border-r border-slate-200 flex flex-col z-10">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
-              <span className="text-sm font-bold text-slate-900">JANSETU AI</span>
+          <aside className="relative w-64 max-w-full bg-white dark:bg-slate-900 h-full border-e border-slate-200 dark:border-slate-800 flex flex-col z-10">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                JANSETU AI
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation"
-                className="p-1 text-slate-600"
+                className="p-1 text-slate-600 dark:text-slate-300"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`w-full px-3 py-2 text-xs font-medium rounded-md flex items-center gap-2.5 ${
-                      active
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+            {renderNavLinks(true)}
           </aside>
         </div>
       )}
 
-      {/* Main Content Shell */}
+      {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar Contract */}
-        <header className="h-14 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0">
+        <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-3 shrink-0 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation"
-              className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900"
+              className="lg:hidden p-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="text-xs text-slate-500 truncate">
+            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
               <span>JANSETU AI</span>
               <span className="mx-1.5">/</span>
-              <span>Evaluation Framework</span>
-              <span className="mx-1.5">/</span>
-              <span className="font-medium text-slate-900">{currentSectionTitle}</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
+                {currentSectionTitle}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {authReady && (
-              user ? (
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Global 16-Language Selector */}
+            <div className="relative inline-flex items-center">
+              <Globe className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute start-2.5 pointer-events-none" />
+              <select
+                aria-label="Global language selector"
+                value={language}
+                onChange={(e) => handleLanguageChange(e.target.value as LanguageCode)}
+                className="ps-8 pe-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-100 max-w-[140px] sm:max-w-[160px]"
+              >
+                {SUPPORTED_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.nativeName} ({l.code.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Theme Switcher */}
+            <button
+              type="button"
+              onClick={() => handleThemeChange(theme === 'dark' ? 'light' : 'dark')}
+              aria-label="Toggle Light/Dark theme"
+              className="p-1.5 text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-700" />
+              )}
+            </button>
+
+            {/* Notifications Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen((o) => !o);
+                  setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+                }}
+                aria-label={t.common.notifications}
+                className="p-1.5 text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 relative"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -end-1 px-1 min-w-[16px] h-4 rounded-full bg-blue-600 text-white text-[10px] font-mono flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute end-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg z-40 p-3 text-xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {t.common.notifications}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNotifications([])}
+                      className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    >
+                      {t.common.clearAll}
+                    </button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <div className="py-4 text-center text-slate-500 dark:text-slate-400">
+                      No recent notifications.
+                    </div>
+                  ) : (
+                    <ul className="mt-2 space-y-2 max-h-56 overflow-y-auto">
+                      {notifications.map((n) => (
+                        <li
+                          key={n.id}
+                          className="text-slate-700 dark:text-slate-300 flex items-start justify-between gap-2"
+                        >
+                          <span>{n.message}</span>
+                          <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                            {n.time}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* User Profile / Google Sign-In */}
+            {authReady &&
+              (user ? (
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline max-w-[140px] truncate">
+                  <span className="hidden md:inline max-w-[120px] truncate">
                     {user.email}
                   </span>
                 </button>
@@ -402,50 +671,45 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleSignIn}
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>Sign In to Save</span>
+                  <span className="hidden sm:inline">{t.common.signIn}</span>
                 </button>
-              )
-            )}
+              ))}
+
+            {/* Primary CTA */}
             <button
               type="button"
-              onClick={() =>
-                executeEvaluation({
-                  suiteName: 'Full 7-Domain & Multimodal Suite',
-                  runType: 'ALL',
-                })
-              }
-              disabled={isRunningEval || geminiConfigured === false}
-              className="px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              onClick={() => setActivePage('assistant')}
+              className="px-3 py-1.5 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <Play className="w-3.5 h-3.5" />
-              {isRunningEval ? 'Running...' : 'Run All Suites'}
+              <Bot className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Universal AI</span>
             </button>
           </div>
         </header>
 
         {/* Feedback / Error Notices */}
         {(evalBannerError || authError || syncNotice) && (
-          <div className="px-4 lg:px-6 pt-4 space-y-2">
+          <div className="px-4 lg:px-6 pt-4 space-y-2 no-print">
             {evalBannerError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800">
+              <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-md text-xs text-red-800 dark:text-red-200">
                 {evalBannerError}
               </div>
             )}
             {authError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-800">
+              <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-md text-xs text-red-800 dark:text-red-200">
                 {authError}
               </div>
             )}
             {syncNotice && (
-              <div className="p-3 bg-slate-100 border border-slate-200 rounded-md text-xs text-slate-700 flex items-center justify-between">
+              <div className="p-3 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between">
                 <span>{syncNotice}</span>
                 <button
                   type="button"
                   onClick={() => setSyncNotice(null)}
-                  className="text-slate-500 hover:text-slate-900 ml-3"
+                  className="text-slate-500 hover:text-slate-900 dark:hover:text-white ms-3"
                 >
                   Dismiss
                 </button>
@@ -454,50 +718,56 @@ export default function App() {
           </div>
         )}
 
-        {/* Active View Viewport */}
+        {/* Active Page Viewport (15 Functional Pages) */}
         <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
-          {activeTab === 'overview' && (
-            <OverviewView
-              activeRun={activeRun}
-              targets={DEFAULT_ACCURACY_TARGETS}
-              isRunning={isRunningEval}
+          {activePage === 'overview' && (
+            <PlatformOverviewView
+              language={language}
               geminiConfigured={geminiConfigured}
-              totalCatalogCases={catalogCases.length}
-              onRunAllSuites={() =>
-                executeEvaluation({
-                  suiteName: 'Full 7-Domain & Multimodal Suite',
-                  runType: 'ALL',
-                })
-              }
-              onExportReport={handleExportReport}
-              onNavigate={(tab) => setActiveTab(tab as TabId)}
+              savedAnalyses={savedAnalyses}
+              runs={runs}
+              telemetry={telemetry}
+              recentActivity={recentActivity}
+              onNavigate={setActivePage}
+              onQuickLaunchAssistant={(text, domainMode) => {
+                setAssistantInitialQuery({ text, domainMode, key: Date.now() });
+                setActivePage('assistant');
+              }}
+              onSelectReport={(rec) => {
+                setSelectedReportId(rec.id);
+                setActivePage('reports');
+              }}
             />
           )}
 
-          {activeTab === 'domains' && (
-            <DomainsAndModalitiesView
-              activeRun={activeRun}
-              isRunning={isRunningEval}
+          {(activePage === 'assistant' || isDomainPage(activePage)) && (
+            <AssistantAndDomainsView
+              mode={activePage}
+              globalLanguage={language}
+              selectedModel={selectedModel}
+              selectedPromptVersion={selectedPromptVersion}
               geminiConfigured={geminiConfigured}
-              onRunDomain={(domain) =>
-                executeEvaluation({
-                  suiteName: `Domain Suite: ${domain}`,
-                  runType: 'DOMAIN',
-                  domain,
-                })
-              }
-              onRunModality={(modality) =>
-                executeEvaluation({
-                  suiteName: `Modality Suite: ${modality}`,
-                  runType: 'MULTIMODAL',
-                  modality,
-                })
-              }
+              initialQuery={assistantInitialQuery}
+              onSaveAnalysis={handleSaveAnalysis}
+              onApproveAction={handleApproveAction}
+              onRecordActivity={recordActivity}
             />
           )}
 
-          {activeTab === 'trust' && (
-            <TrustAndSandboxView
+          {activePage === 'multilingual' && (
+            <MultilingualCenterView
+              globalLanguage={language}
+              selectedModel={selectedModel}
+              geminiConfigured={geminiConfigured}
+              onChangeGlobalLanguage={handleLanguageChange}
+              onRecordActivity={recordActivity}
+            />
+          )}
+
+          {activePage === 'verification' && (
+            <VerificationCenterView
+              globalLanguage={language}
+              savedAnalyses={savedAnalyses}
               activeRun={activeRun}
               geminiConfigured={geminiConfigured}
               selectedModel={selectedModel}
@@ -505,31 +775,64 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'performance' && (
+          {activePage === 'evaluation' && (
+            <EvaluationLabView
+              activeRun={activeRun}
+              runs={runs}
+              catalogCases={catalogCases}
+              securityResults={securityResults}
+              isRunningEval={isRunningEval}
+              geminiConfigured={geminiConfigured}
+              isAuthenticated={Boolean(user && user.emailVerified)}
+              onExecuteEvaluation={executeEvaluation}
+              onSelectRun={setActiveRunId}
+              onAddCase={handleAddCustomCase}
+              onUpdateSecurityResults={setSecurityResults}
+              onExportReport={handleExportReport}
+            />
+          )}
+
+          {activePage === 'performance' && (
             <PerformanceView
               activeRun={activeRun}
               perfResults={perfResults}
-              onAddPerfResult={(res) => setPerfResults((prev) => [res, ...prev])}
+              telemetry={telemetry}
+              onRefreshTelemetry={refreshTelemetry}
+              onAddPerfResult={(res) => {
+                setPerfResults((prev) => [res, ...prev]);
+                recordActivity(`Completed ${res.label} (${res.p95LatencyMs} ms P95)`);
+              }}
               geminiConfigured={geminiConfigured}
             />
           )}
 
-          {activeTab === 'security' && (
-            <SecurityView
-              securityResults={securityResults}
-              onUpdateSecurityResults={setSecurityResults}
+          {activePage === 'reports' && (
+            <ReportsAndHistoryView
+              globalLanguage={language}
+              savedAnalyses={savedAnalyses}
+              runs={runs}
+              selectedReportId={selectedReportId}
+              onSelectReportId={setSelectedReportId}
+              onDeleteAnalysis={handleDeleteAnalysis}
+              onApproveAction={handleApproveAction}
+              onExportEvalMarkdown={handleExportReport}
             />
           )}
 
-          {activeTab === 'datasets' && (
-            <DatasetsAndHistoryView
-              cases={catalogCases}
-              runs={runs}
-              activeRunId={activeRun?.id ?? null}
-              isAuthenticated={Boolean(user && user.emailVerified)}
-              onSelectRun={setActiveRunId}
-              onAddCase={handleAddCustomCase}
-              onExportReport={handleExportReport}
+          {activePage === 'settings' && (
+            <SettingsView
+              language={language}
+              theme={theme}
+              selectedModel={selectedModel}
+              selectedPromptVersion={selectedPromptVersion}
+              user={user}
+              geminiConfigured={geminiConfigured}
+              onChangeLanguage={handleLanguageChange}
+              onChangeTheme={handleThemeChange}
+              onChangeModel={setSelectedModel}
+              onChangePromptVersion={setSelectedPromptVersion}
+              onSignIn={handleSignIn}
+              onSignOut={handleSignOut}
             />
           )}
         </main>
