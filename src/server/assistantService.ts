@@ -7,7 +7,12 @@ import {
 } from '../types/assistant.ts';
 import { DomainId, ModalityId, VerificationStatus } from '../types/evaluation.ts';
 import { VALID_DOMAINS, VALID_VERIFICATION_STATUSES } from './constants.ts';
-import { getGeminiClient, isSupportedModel, withTimeout } from './geminiClient.ts';
+import {
+  buildAttachmentPart,
+  callGeminiWithReliability,
+  getGeminiClient,
+  isSupportedModel,
+} from './geminiClient.ts';
 
 const ASSISTANT_SCHEMA = {
   type: Type.OBJECT,
@@ -149,12 +154,7 @@ MULTILINGUAL & EVIDENCE RULES:
   const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
   if (params.files && params.files.length > 0) {
     for (const file of params.files) {
-      parts.push({
-        inlineData: {
-          mimeType: file.mimeType,
-          data: file.base64Data,
-        },
-      });
+      parts.push(buildAttachmentPart(file));
     }
   }
 
@@ -174,19 +174,22 @@ MULTILINGUAL & EVIDENCE RULES:
       .join('\n\n'),
   });
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model,
-      contents: { parts },
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: ASSISTANT_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    }),
-    20000,
-    'Upstream Gemini request timed out after 20000 ms',
+  const response = await callGeminiWithReliability(
+    () =>
+      ai.models.generateContent({
+        model,
+        contents: { parts },
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: ASSISTANT_SCHEMA,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      }),
+    {
+      timeoutMs: 20_000,
+      timeoutMessage: 'Upstream Gemini request timed out after 20000 ms',
+    },
   );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
@@ -286,9 +289,11 @@ MULTILINGUAL & EVIDENCE RULES:
       requiresUserApprovalBeforeAction: true,
     },
     nextSteps: Array.isArray(raw.nextSteps) ? raw.nextSteps.map(String) : [],
+    isDemo: false,
   };
 
   return {
+    isDemo: false,
     result: structured,
     model,
     latencyMs,
@@ -332,31 +337,29 @@ export async function translateWithGemini(params: {
 
   const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
   if (params.fileData) {
-    parts.push({
-      inlineData: {
-        mimeType: params.fileData.mimeType,
-        data: params.fileData.base64Data,
-      },
-    });
+    parts.push(buildAttachmentPart(params.fileData));
   }
   parts.push({
     text: `Source language hint: ${sourceLabel}\nTarget language: ${targetLabel}\n\nText or Document Instruction:\n${params.text}`,
   });
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model,
-      contents: { parts },
-      config: {
-        systemInstruction:
-          'You are a precise multilingual translator and document extractor for Indian and international languages. Preserve facts, dates, and numbers verbatim. Never fabricate illegible text.',
-        responseMimeType: 'application/json',
-        responseSchema: schema,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    }),
-    20000,
-    'Upstream Gemini translation timed out after 20000 ms',
+  const response = await callGeminiWithReliability(
+    () =>
+      ai.models.generateContent({
+        model,
+        contents: { parts },
+        config: {
+          systemInstruction:
+            'You are a precise multilingual translator and document extractor for Indian and international languages. Preserve facts, dates, and numbers verbatim. Never fabricate illegible text.',
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      }),
+    {
+      timeoutMs: 20_000,
+      timeoutMessage: 'Upstream Gemini translation timed out after 20000 ms',
+    },
   );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
@@ -366,6 +369,7 @@ export async function translateWithGemini(params: {
   const tokensUsed = response.usageMetadata?.totalTokenCount ?? promptTokens + outputTokens;
 
   return {
+    isDemo: false,
     detectedLanguage: String(parsed.detectedLanguage ?? params.sourceLanguage),
     extractedOriginalText: String(parsed.extractedOriginalText ?? params.text),
     translatedText: String(parsed.translatedText ?? ''),

@@ -177,6 +177,7 @@ export function executeEvaluationRun(payload: {
 }
 
 export interface LiveSandboxOutput {
+  isDemo?: boolean;
   structuredOutput: Record<string, unknown>;
   model: string;
   promptVersion: string;

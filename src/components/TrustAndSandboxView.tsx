@@ -334,6 +334,15 @@ export const TrustAndSandboxView: React.FC<TrustAndSandboxViewProps> = ({
 
                 {output && (
                   <div className="mt-3 space-y-3 text-xs">
+                    {output.isDemo ? (
+                      <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-[11px] font-mono text-amber-900 dark:text-amber-200">
+                        DEMO MODE — SAMPLE OUTPUT (AI Integration Pending · Not live Gemini AI)
+                      </div>
+                    ) : (
+                      <div className="p-2.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-[11px] font-mono text-emerald-900 dark:text-emerald-200">
+                        LIVE GEMINI RESPONSE ({output.model})
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                       <span>
                         Domain:{' '}

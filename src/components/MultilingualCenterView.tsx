@@ -307,9 +307,13 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           aria-label="Translation output comparison"
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
         >
-          {result.isDemo && (
+          {result.isDemo ? (
             <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-mono">
               DEMO MODE — SAMPLE TRANSLATION PREVIEW (AI Integration Pending · Not live Gemini translation)
+            </div>
+          ) : (
+            <div className="p-2.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 font-mono">
+              LIVE GEMINI TRANSLATION ({selectedModel})
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 text-xs">

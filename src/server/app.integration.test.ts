@@ -90,11 +90,19 @@ describe('Express API Integration Suite', () => {
     expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
     expect(res.headers.get('x-powered-by')).toBeNull();
 
-    const json = (await res.json()) as Record<string, unknown>;
+    const json = (await res.json()) as {
+      status: string;
+      geminiConfigured: boolean;
+      demoMode: boolean;
+      databaseRequired: boolean;
+      models: Array<{ id: string; freeTierSupported: boolean }>;
+    };
     expect(json.status).toBe('ok');
     expect(json.geminiConfigured).toBe(false);
     expect(json.demoMode).toBe(true);
     expect(json.databaseRequired).toBe(false);
+    expect(json.models.some((m) => m.id === 'gemini-4-hydrogen' && m.freeTierSupported)).toBe(true);
+    expect(json.models.every((m) => m.freeTierSupported)).toBe(true);
     expect(JSON.stringify(json)).not.toContain('AIza');
   });
 
@@ -454,23 +462,127 @@ describe('Express API Integration Suite', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         inputText: 'Patient has severe chest pain and difficulty breathing',
-        modality: 'text',
+        modality: 'image',
         domainMode: 'auto',
         inputLanguage: 'en',
         outputLanguage: 'en',
+        files: [
+          {
+            fileName: 'prescription.png',
+            mimeType: 'image/png',
+            base64Data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]).toString('base64'),
+          },
+          {
+            fileName: 'circular.pdf',
+            mimeType: 'application/pdf',
+            base64Data: Buffer.from('%PDF-1.4\nSample notice').toString('base64'),
+          },
+          {
+            fileName: 'voice-note.mp3',
+            mimeType: 'audio/mpeg',
+            base64Data: Buffer.from('ID3sample-audio-bytes').toString('base64'),
+          },
+          {
+            fileName: 'context.txt',
+            mimeType: 'text/plain',
+            base64Data: Buffer.from('Additional clinic note text').toString('base64'),
+          },
+        ],
       }),
     });
     expect(liveAnalyze.status).toBe(200);
     const liveData = (await liveAnalyze.json()) as {
+      isDemo: boolean;
       tokensUsed: number;
       result: {
+        isDemo?: boolean;
         understanding: { domain: string };
         aiAnalysis: { safetyAlert: boolean };
       };
     };
+    expect(liveData.isDemo).toBe(false);
+    expect(liveData.result.isDemo).toBe(false);
     expect(liveData.tokensUsed).toBe(320);
     expect(liveData.result.understanding.domain).toBe('emergency');
     expect(liveData.result.aiAnalysis.safetyAlert).toBe(true);
+
+    // Verify all 4 attachment types (PNG, PDF, MP3, TXT) reached Gemini SDK in structured form
+    const lastCallArgs = generateContentMock.mock.calls[0]?.[0] as {
+      contents: { parts: Array<{ inlineData?: { mimeType: string }; text?: string }> };
+    };
+    const sentMimes = lastCallArgs.contents.parts
+      .map((p) => p.inlineData?.mimeType)
+      .filter(Boolean);
+    expect(sentMimes).toEqual(['image/png', 'application/pdf', 'audio/mpeg']);
+    expect(
+      lastCallArgs.contents.parts.some((p) => p.text?.includes('Additional clinic note text')),
+    ).toBe(true);
+
+    // Verify live translation returns isDemo: false
+    generateContentMock.mockResolvedValueOnce({
+      text: JSON.stringify({
+        detectedLanguage: 'en',
+        extractedOriginalText: 'Boil water before drinking',
+        translatedText: 'पीने से पहले पानी उबालें',
+        keyTerms: ['water'],
+        uncertaintyNotes: '',
+      }),
+      usageMetadata: { totalTokenCount: 95 },
+    });
+    const liveTrans = await fetch(`${baseUrl}/api/multilingual/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Boil water before drinking', targetLanguage: 'hi' }),
+    });
+    expect(liveTrans.status).toBe(200);
+    const liveTransJson = (await liveTrans.json()) as { isDemo: boolean; translatedText: string };
+    expect(liveTransJson.isDemo).toBe(false);
+    expect(liveTransJson.translatedText).toContain('पानी उबालें');
+
+    // Upstream Gemini quota exhaustion / HTTP 429 handling
+    generateContentMock.mockRejectedValue(
+      Object.assign(new Error('RESOURCE_EXHAUSTED: Gemini Free Tier rate limit exceeded'), {
+        status: 429,
+      }),
+    );
+    const quotaRes = await fetch(`${baseUrl}/api/assistant/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inputText: 'Quota exhaustion test' }),
+    });
+    expect(quotaRes.status).toBe(429);
+    expect(Number(quotaRes.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    const quotaBody = (await quotaRes.json()) as { error: string; errorType: string };
+    expect(quotaBody.errorType).toBe('GEMINI_QUOTA_EXCEEDED');
+
+    // Upstream Gemini 503 UNAVAILABLE & 403 PERMISSION_DENIED handling
+    generateContentMock.mockRejectedValue(
+      Object.assign(new Error('503 UNAVAILABLE: Service temporarily overloaded'), { status: 503 }),
+    );
+    const unavailLiveRes = await fetch(`${baseUrl}/api/evaluate/live`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inputText: '503 test', modality: 'text' }),
+    });
+    expect(unavailLiveRes.status).toBe(503);
+
+    generateContentMock.mockRejectedValueOnce(
+      Object.assign(new Error('PERMISSION_DENIED: Invalid API key AIzaSySECRET_DO_NOT_LEAK_XYZ'), {
+        status: 403,
+      }),
+    );
+    const authFailRes = await fetch(`${baseUrl}/api/multilingual/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Auth fail test', targetLanguage: 'hi' }),
+    });
+    expect(authFailRes.status).toBe(502);
+    const authFailBody = (await authFailRes.json()) as { error: string; errorType: string };
+    expect(authFailBody.errorType).toBe('GEMINI_AUTH_ERROR');
+    expect(authFailBody.error).not.toContain('AIzaSySECRET');
+
+    // Restore default mock implementation before timeout & malformed JSON checks
+    generateContentMock.mockReset();
 
     // Timeout (504) on /api/assistant/analyze & /api/evaluate/live
     generateContentMock.mockRejectedValueOnce(

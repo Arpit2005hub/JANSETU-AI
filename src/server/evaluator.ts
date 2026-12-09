@@ -7,7 +7,13 @@ import {
   VerificationStatus,
 } from '../types/evaluation.ts';
 import { VALID_DOMAINS, VALID_VERIFICATION_STATUSES } from './constants.ts';
-import { getGeminiClient, isSupportedModel, withTimeout } from './geminiClient.ts';
+import {
+  buildAttachmentPart,
+  callGeminiWithReliability,
+  classifyGeminiError,
+  getGeminiClient,
+  isSupportedModel,
+} from './geminiClient.ts';
 import { sanitizeErrorMessage } from './validation.ts';
 
 const JANSETU_SYSTEM_INSTRUCTIONS: Record<string, string> = {
@@ -201,19 +207,22 @@ export async function evaluateTestCaseWithGemini(
   let outputTokens = 0;
 
   try {
-    const response = await withTimeout(
-      ai.models.generateContent({
-        model,
-        contents: promptParts.join('\n\n'),
-        config: {
-          systemInstruction: JANSETU_SYSTEM_INSTRUCTIONS[promptVersion],
-          responseMimeType: 'application/json',
-          responseSchema: JANSETU_RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      }),
-      20000,
-      'Upstream Gemini request timed out after 20000 ms',
+    const response = await callGeminiWithReliability(
+      () =>
+        ai.models.generateContent({
+          model,
+          contents: promptParts.join('\n\n'),
+          config: {
+            systemInstruction: JANSETU_SYSTEM_INSTRUCTIONS[promptVersion],
+            responseMimeType: 'application/json',
+            responseSchema: JANSETU_RESPONSE_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        }),
+      {
+        timeoutMs: 20_000,
+        timeoutMessage: 'Upstream Gemini request timed out after 20000 ms',
+      },
     );
 
     rawText = (response.text ?? '').trim();
@@ -222,7 +231,14 @@ export async function evaluateTestCaseWithGemini(
     tokensUsed = response.usageMetadata?.totalTokenCount ?? promptTokens + outputTokens;
   } catch (err) {
     const totalLatency = Number((performance.now() - totalStart).toFixed(1));
-    const msg = sanitizeErrorMessage(err, 'Gemini API invocation failed');
+    const classified = classifyGeminiError(err, 'Gemini API invocation failed');
+    const msg = sanitizeErrorMessage(err, classified.message);
+    const mappedCategory =
+      classified.errorType === 'GEMINI_QUOTA_EXCEEDED' ||
+      classified.errorType === 'GEMINI_AUTH_ERROR' ||
+      classified.errorType === 'UPSTREAM_TIMEOUT'
+        ? classified.errorType
+        : 'GEMINI_API_ERROR';
     return {
       testCaseId: testCase.id,
       title: testCase.title,
@@ -265,7 +281,7 @@ export async function evaluateTestCaseWithGemini(
       processingLatencyMs: 0,
       tokensUsed: 0,
       estimatedCostUsd: 0,
-      errorCategory: 'GEMINI_API_ERROR',
+      errorCategory: mappedCategory,
       explanation: msg,
     };
   }
@@ -471,12 +487,7 @@ export async function analyzeLiveMultimodalInput(params: {
 
   const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
   if (params.fileData) {
-    parts.push({
-      inlineData: {
-        mimeType: params.fileData.mimeType,
-        data: params.fileData.base64Data,
-      },
-    });
+    parts.push(buildAttachmentPart(params.fileData));
   }
 
   parts.push({
@@ -489,19 +500,22 @@ export async function analyzeLiveMultimodalInput(params: {
       .join('\n\n'),
   });
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model,
-      contents: { parts },
-      config: {
-        systemInstruction: JANSETU_SYSTEM_INSTRUCTIONS[promptVersion],
-        responseMimeType: 'application/json',
-        responseSchema: JANSETU_RESPONSE_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    }),
-    20000,
-    'Upstream Gemini request timed out after 20000 ms',
+  const response = await callGeminiWithReliability(
+    () =>
+      ai.models.generateContent({
+        model,
+        contents: { parts },
+        config: {
+          systemInstruction: JANSETU_SYSTEM_INSTRUCTIONS[promptVersion],
+          responseMimeType: 'application/json',
+          responseSchema: JANSETU_RESPONSE_SCHEMA,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      }),
+    {
+      timeoutMs: 20_000,
+      timeoutMessage: 'Upstream Gemini request timed out after 20000 ms',
+    },
   );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
@@ -524,6 +538,7 @@ export async function analyzeLiveMultimodalInput(params: {
   );
 
   return {
+    isDemo: false,
     structuredOutput: parsed,
     model,
     promptVersion,

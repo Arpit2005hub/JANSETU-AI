@@ -27,6 +27,7 @@ import {
   evaluateTestCaseWithGemini,
 } from './evaluator.ts';
 import {
+  classifyGeminiError,
   getEnvironmentDiagnostics,
   hasGeminiApiKey,
   SUPPORTED_EVALUATION_MODELS,
@@ -379,18 +380,23 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
       });
       return res.json(output);
     } catch (err) {
-      const msg = sanitizeErrorMessage(err, 'Assistant analysis failed');
-      const isTimeout = msg.toLowerCase().includes('timed out');
+      const classified = classifyGeminiError(err, 'Assistant analysis failed');
+      if (classified.retryAfterSec) {
+        res.setHeader('Retry-After', String(classified.retryAfterSec));
+      }
       recordTelemetry({
         endpoint: '/api/assistant/analyze',
         method: 'POST',
-        statusCode: isTimeout ? 504 : 500,
+        statusCode: classified.status,
         latencyMs: Number((performance.now() - reqStart).toFixed(1)),
         fileProcessingMs,
         success: false,
-        errorType: isTimeout ? 'UPSTREAM_TIMEOUT' : 'GEMINI_ERROR',
+        errorType: classified.errorType,
       });
-      return res.status(isTimeout ? 504 : 500).json({ error: msg });
+      return res.status(classified.status).json({
+        error: classified.message,
+        errorType: classified.errorType,
+      });
     }
   });
 
@@ -444,17 +450,22 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
       });
       return res.json(output);
     } catch (err) {
-      const msg = sanitizeErrorMessage(err, 'Translation failed');
-      const isTimeout = msg.toLowerCase().includes('timed out');
+      const classified = classifyGeminiError(err, 'Translation failed');
+      if (classified.retryAfterSec) {
+        res.setHeader('Retry-After', String(classified.retryAfterSec));
+      }
       recordTelemetry({
         endpoint: '/api/multilingual/translate',
         method: 'POST',
-        statusCode: isTimeout ? 504 : 500,
+        statusCode: classified.status,
         latencyMs: Number((performance.now() - reqStart).toFixed(1)),
         success: false,
-        errorType: isTimeout ? 'UPSTREAM_TIMEOUT' : 'TRANSLATION_ERROR',
+        errorType: classified.errorType,
       });
-      return res.status(isTimeout ? 504 : 500).json({ error: msg });
+      return res.status(classified.status).json({
+        error: classified.message,
+        errorType: classified.errorType,
+      });
     }
   });
 
@@ -540,16 +551,22 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
 
       return res.json(run);
     } catch (err) {
-      const message = sanitizeErrorMessage(err, 'Evaluation execution failed');
+      const classified = classifyGeminiError(err, 'Evaluation execution failed');
+      if (classified.retryAfterSec) {
+        res.setHeader('Retry-After', String(classified.retryAfterSec));
+      }
       recordTelemetry({
         endpoint: '/api/evaluate/run',
         method: 'POST',
-        statusCode: 500,
+        statusCode: classified.status,
         latencyMs: Number((performance.now() - reqStart).toFixed(1)),
         success: false,
-        errorType: 'EVALUATION_RUN_ERROR',
+        errorType: classified.errorType,
       });
-      return res.status(500).json({ error: message });
+      return res.status(classified.status).json({
+        error: classified.message,
+        errorType: classified.errorType,
+      });
     }
   });
 
@@ -651,17 +668,22 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
 
       return res.json(output);
     } catch (err) {
-      const message = sanitizeErrorMessage(err, 'Live multimodal analysis failed');
-      const isTimeout = message.toLowerCase().includes('timed out');
+      const classified = classifyGeminiError(err, 'Live multimodal analysis failed');
+      if (classified.retryAfterSec) {
+        res.setHeader('Retry-After', String(classified.retryAfterSec));
+      }
       recordTelemetry({
         endpoint: '/api/evaluate/live',
         method: 'POST',
-        statusCode: isTimeout ? 504 : 500,
+        statusCode: classified.status,
         latencyMs: Number((performance.now() - reqStart).toFixed(1)),
         success: false,
-        errorType: isTimeout ? 'UPSTREAM_TIMEOUT' : 'LIVE_EVAL_ERROR',
+        errorType: classified.errorType,
       });
-      return res.status(isTimeout ? 504 : 500).json({ error: message });
+      return res.status(classified.status).json({
+        error: classified.message,
+        errorType: classified.errorType,
+      });
     }
   });
 

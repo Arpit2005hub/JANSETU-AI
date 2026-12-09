@@ -33,7 +33,7 @@ export const AssistantResultView: React.FC<AssistantResultViewProps> = ({
       aria-label="Structured AI Analysis Report"
       className="space-y-4"
     >
-      {record.isDemo && (
+      {record.isDemo ? (
         <div
           role="note"
           className="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5"
@@ -53,6 +53,16 @@ export const AssistantResultView: React.FC<AssistantResultViewProps> = ({
               Gemini analysis.
             </p>
           </div>
+        </div>
+      ) : (
+        <div
+          role="note"
+          className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 font-mono flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+          <span>
+            LIVE GEMINI ANALYSIS ({record.model}) — Generated server-side via Google Gemini API.
+          </span>
         </div>
       )}
 
