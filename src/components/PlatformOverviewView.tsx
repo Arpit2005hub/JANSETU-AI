@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -122,6 +122,7 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
   onSelectReport,
 }) => {
   const t = getTranslation(language);
+  const quickInputId = useId();
   const [quickInput, setQuickInput] = useState('');
   const [quickDomain, setQuickDomain] = useState<'auto' | DomainId>('auto');
 
@@ -159,17 +160,17 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('multilingual')}
-              className="px-3 py-2 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3 py-2 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Languages className="w-3.5 h-3.5" />
+              <Languages className="w-3.5 h-3.5" aria-hidden="true" />
               {t.nav.multilingual}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('evaluation')}
-              className="px-3 py-2 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3 py-2 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
               {t.nav.evaluation}
             </button>
           </div>
@@ -188,7 +189,7 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('settings')}
-              className="px-2.5 py-1 text-[11px] font-medium border border-amber-300 dark:border-amber-700 rounded bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 whitespace-nowrap shrink-0 self-start sm:self-center"
+              className="px-2.5 py-1 text-[11px] font-medium border border-amber-300 dark:border-amber-700 rounded bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 whitespace-nowrap shrink-0 self-start sm:self-center"
             >
               Configuration Guide
             </button>
@@ -197,7 +198,10 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
 
         {/* Universal AI Quick Launcher */}
         <form onSubmit={handleQuickSubmit} className="mt-5">
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+          <label
+            htmlFor={quickInputId}
+            className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+          >
             {t.nav.assistant} — Quick Universal Input (Auto-detects Language & Domain)
           </label>
           <div className="flex flex-col md:flex-row gap-2.5">
@@ -205,7 +209,7 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
               aria-label={t.common.domainRouting}
               value={quickDomain}
               onChange={(e) => setQuickDomain(e.target.value as 'auto' | DomainId)}
-              className="px-3 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-100 md:w-52 shrink-0"
+              className="px-3 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 md:w-52 shrink-0"
             >
               <option value="auto">Auto Domain Routing</option>
               {(Object.keys(DOMAIN_META) as DomainId[]).map((d) => (
@@ -215,6 +219,7 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
               ))}
             </select>
             <input
+              id={quickInputId}
               type="text"
               value={quickInput}
               onChange={(e) => setQuickInput(e.target.value)}
@@ -223,9 +228,9 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
             />
             <button
               type="submit"
-              className="px-4 py-2.5 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-3.5 h-3.5" aria-hidden="true" />
               {t.common.analyze}
             </button>
           </div>

@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { getLanguageMeta, getTranslation } from '../i18n/translations';
+import { downloadBlobFile } from '../lib/fileUtils';
 import { AssistantRunRecord, LanguageCode } from '../types/assistant';
 import { DOMAIN_META, DomainId, EvaluationRun } from '../types/evaluation';
 
@@ -69,15 +70,11 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
   };
 
   const handleExportAnalysisJson = (rec: AssistantRunRecord) => {
-    const blob = new Blob([JSON.stringify(rec, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `jansetu-analysis-${rec.id}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlobFile(
+      JSON.stringify(rec, null, 2),
+      'application/json;charset=utf-8',
+      `jansetu-analysis-${rec.id}.json`,
+    );
   };
 
   const handleExportAnalysisMarkdown = (rec: AssistantRunRecord) => {
@@ -110,13 +107,11 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
       ...rec.result.nextSteps.map((s, idx) => `${idx + 1}. ${s}`),
     ].join('\n');
 
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `jansetu-report-${rec.id}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlobFile(
+      md,
+      'text/markdown;charset=utf-8',
+      `jansetu-report-${rec.id}.md`,
+    );
   };
 
   return (
@@ -136,17 +131,17 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 inline-flex items-center gap-1.5"
             >
-              <Printer className="w-3.5 h-3.5" />
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
               {t.common.exportPdf}
             </button>
             <button
               type="button"
               onClick={onExportEvalMarkdown}
-              className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 inline-flex items-center gap-1.5"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
               Export Eval Scorecard (.md)
             </button>
           </div>
@@ -154,20 +149,21 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
 
         <div className="mt-4 flex flex-col sm:flex-row gap-3 text-xs">
           <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-2.5" aria-hidden="true" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search saved reports"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search saved reports by title, input text, or AI response..."
-              className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+              className="w-full ps-9 pe-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
           <select
             aria-label="Filter reports by domain"
             value={domainFilter}
             onChange={(e) => setDomainFilter(e.target.value as 'ALL' | DomainId)}
-            className="px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-200"
+            className="px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <option value="ALL">All 7 Domains</option>
             {(Object.keys(DOMAIN_META) as DomainId[]).map((d) => (
@@ -195,7 +191,7 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
               {t.common.noDataYet}
             </div>
           ) : (
-            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[540px] overflow-y-auto pe-1">
               {filteredAnalyses.map((rec) => {
                 const selected = activeReport?.id === rec.id;
                 const inCompare = compareIds.includes(rec.id);
@@ -212,17 +208,17 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectReportId(rec.id)}
-                        className="text-left font-medium text-slate-900 dark:text-slate-100 hover:underline flex-1"
+                        className="text-start font-medium text-slate-900 dark:text-slate-100 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded flex-1"
                       >
                         {rec.title}
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteAnalysis(rec.id)}
-                        className="text-slate-400 hover:text-red-600 p-0.5 shrink-0"
+                        className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 p-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
                         aria-label={`Delete ${rec.title}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -231,8 +227,9 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
                       </span>
                       <button
                         type="button"
+                        aria-pressed={inCompare}
                         onClick={() => toggleCompare(rec.id)}
-                        className={`px-1.5 py-0.5 rounded border ${
+                        className={`px-1.5 py-0.5 rounded border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                           inCompare
                             ? 'bg-blue-600 text-white border-blue-600'
                             : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'

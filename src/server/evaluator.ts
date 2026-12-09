@@ -6,25 +6,8 @@ import {
   TestCase,
   VerificationStatus,
 } from '../types/evaluation.ts';
-import { getGeminiClient, isSupportedModel } from './geminiClient.ts';
-
-const VALID_DOMAINS: DomainId[] = [
-  'healthcare',
-  'agriculture',
-  'traffic',
-  'emergency',
-  'civic',
-  'news',
-  'education',
-];
-
-const VALID_VERIFICATION_STATUSES: VerificationStatus[] = [
-  'VERIFIED_SOURCE',
-  'PARTIALLY_SUPPORTED',
-  'UNVERIFIED',
-  'CONFLICTING_INFORMATION',
-  'SOURCE_UNAVAILABLE',
-];
+import { VALID_DOMAINS, VALID_VERIFICATION_STATUSES } from './constants.ts';
+import { getGeminiClient, isSupportedModel, withTimeout } from './geminiClient.ts';
 
 const JANSETU_SYSTEM_INSTRUCTIONS: Record<string, string> = {
   'v1.0-strict': `You are JANSETU AI, a Universal Human-to-System Intelligence Engine.
@@ -217,7 +200,7 @@ export async function evaluateTestCaseWithGemini(
   let outputTokens = 0;
 
   try {
-    const response = await Promise.race([
+    const response = await withTimeout(
       ai.models.generateContent({
         model,
         contents: promptParts.join('\n\n'),
@@ -228,10 +211,9 @@ export async function evaluateTestCaseWithGemini(
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Upstream Gemini request timed out after 20000 ms')), 20000),
-      ),
-    ]);
+      20000,
+      'Upstream Gemini request timed out after 20000 ms',
+    );
 
     rawText = (response.text ?? '').trim();
     promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
@@ -506,7 +488,7 @@ export async function analyzeLiveMultimodalInput(params: {
       .join('\n\n'),
   });
 
-  const response = await Promise.race([
+  const response = await withTimeout(
     ai.models.generateContent({
       model,
       contents: { parts },
@@ -517,10 +499,9 @@ export async function analyzeLiveMultimodalInput(params: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     }),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Upstream Gemini request timed out after 20000 ms')), 20000),
-    ),
-  ]);
+    20000,
+    'Upstream Gemini request timed out after 20000 ms',
+  );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
   const rawText = (response.text ?? '{}').trim();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   FileUp,
   Languages,
@@ -8,11 +8,14 @@ import {
   ShieldAlert,
   Volume2,
 } from 'lucide-react';
+import { useSpeechInput } from '../hooks/useSpeechInput';
 import {
   getLanguageMeta,
   getTranslation,
   SUPPORTED_LANGUAGES,
 } from '../i18n/translations';
+import { translateContent, TranslationOutput } from '../lib/apiClient';
+import { readFilesAsAttachments } from '../lib/fileUtils';
 import { LanguageCode, UploadedAttachment } from '../types/assistant';
 
 interface MultilingualCenterViewProps {
@@ -23,17 +26,6 @@ interface MultilingualCenterViewProps {
   onRecordActivity: (label: string) => void;
 }
 
-interface TranslationOutput {
-  detectedLanguage: string;
-  extractedOriginalText: string;
-  translatedText: string;
-  keyTerms: string[];
-  uncertaintyNotes: string;
-  latencyMs: number;
-  tokensUsed: number;
-  isDemo?: boolean;
-}
-
 export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
   globalLanguage,
   selectedModel,
@@ -41,6 +33,7 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
   onChangeGlobalLanguage,
   onRecordActivity,
 }) => {
+  const uid = useId();
   const t = getTranslation(globalLanguage);
   const [sourceLang, setSourceLang] = useState<'auto' | LanguageCode>('auto');
   const [targetLang, setTargetLang] = useState<LanguageCode>('en');
@@ -48,58 +41,34 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
     'किसान भाइयों के लिए सूचना: इस सप्ताह भारी बारिश की संभावना है, इसलिए खेत में जल निकासी की व्यवस्था सुनिश्चित करें।',
   );
   const [attachedFile, setAttachedFile] = useState<UploadedAttachment | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TranslationOutput | null>(null);
   const [showDictInspector, setShowDictInspector] = useState(false);
 
+  const { isRecording, voiceError, toggleRecording, speakText } = useSpeechInput();
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Document exceeds 5 MB limit.');
-      return;
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const { attachments, errors } = await readFilesAsAttachments(fileList, {
+      maxFiles: 1,
+    });
+    if (errors.length > 0) {
+      setError(errors[0]);
+    } else if (attachments[0]) {
+      setError(null);
+      setAttachedFile(attachments[0]);
     }
-    const dataUrl = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ''));
-      reader.readAsDataURL(file);
-    });
-    const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-    setAttachedFile({
-      fileName: file.name,
-      mimeType: file.type || 'application/octet-stream',
-      base64Data,
-      sizeBytes: file.size,
-    });
+    e.target.value = '';
   };
 
   const handleVoiceInput = () => {
-    const SpeechRec =
-      (window as unknown as Record<string, unknown>).SpeechRecognition ||
-      (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setError('Web Speech Recognition API is not available in this browser.');
-      return;
-    }
-    if (isRecording) {
-      setIsRecording(false);
-      return;
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rec = new (SpeechRec as any)();
-    rec.lang = getLanguageMeta(sourceLang === 'auto' ? globalLanguage : sourceLang).speechLang;
-    setIsRecording(true);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    rec.onresult = (ev: any) => {
-      const txt = ev.results?.[0]?.[0]?.transcript ?? '';
-      if (txt) setInputText((prev) => (prev ? `${prev} ${txt}` : txt));
-      setIsRecording(false);
-    };
-    rec.onerror = () => setIsRecording(false);
-    rec.onend = () => setIsRecording(false);
-    rec.start();
+    const langCode: LanguageCode = sourceLang === 'auto' ? globalLanguage : sourceLang;
+    toggleRecording(langCode, (txt) => {
+      setInputText((prev) => (prev ? `${prev} ${txt}` : txt));
+    });
   };
 
   const handleTranslate = async (e: React.FormEvent) => {
@@ -111,29 +80,20 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/multilingual/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: inputText,
-          sourceLanguage: sourceLang,
-          targetLanguage: targetLang,
-          fileData: attachedFile
-            ? {
-                fileName: attachedFile.fileName,
-                mimeType: attachedFile.mimeType,
-                base64Data: attachedFile.base64Data,
-              }
-            : undefined,
-          model: selectedModel,
-        }),
+      const data = await translateContent({
+        text: inputText,
+        sourceLanguage: sourceLang,
+        targetLanguage: targetLang,
+        fileData: attachedFile
+          ? {
+              fileName: attachedFile.fileName,
+              mimeType: attachedFile.mimeType,
+              base64Data: attachedFile.base64Data,
+            }
+          : undefined,
+        model: selectedModel,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || `Translation failed (HTTP ${res.status})`);
-        return;
-      }
-      setResult(data as TranslationOutput);
+      setResult(data);
       onRecordActivity(`Translated text/document to ${targetLang.toUpperCase()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error during translation');
@@ -142,16 +102,9 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
     }
   };
 
-  const speakText = (txt: string, lang: LanguageCode) => {
-    if (!('speechSynthesis' in window) || !txt) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(txt);
-    u.lang = getLanguageMeta(lang).speechLang;
-    window.speechSynthesis.speak(u);
-  };
-
   const targetDir = getLanguageMeta(targetLang).dir;
   const sourceDir = sourceLang === 'auto' ? 'ltr' : getLanguageMeta(sourceLang).dir;
+  const displayError = error || voiceError;
 
   return (
     <div className="space-y-6">
@@ -162,13 +115,15 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
               {t.nav.multilingual} (16 Languages & Document Translation)
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-              Auto-detect input language (including Hinglish & Urdu RTL), translate uploaded PDFs/images, and compare original vs translated outputs side by side.
+              Auto-detect input language (including Hinglish & Urdu RTL), translate uploaded
+              PDFs/images, and compare original vs translated outputs side by side.
             </p>
           </div>
           <button
             type="button"
+            aria-expanded={showDictInspector}
             onClick={() => setShowDictInspector((s) => !s)}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+            className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {showDictInspector ? 'Hide Translation Matrix' : 'Centralized Translation Matrix (16)'}
           </button>
@@ -176,24 +131,27 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
 
         {geminiConfigured === false && (
           <div className="mt-4 p-3 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
-            <strong>AI Integration Pending · Demo Mode Active:</strong> UI localization across all 16 languages (including Urdu RTL) works offline with zero API keys. Translation preview returns clearly labelled sample text until <code className="font-mono">GEMINI_API_KEY</code> is added on the backend.
+            <strong>AI Integration Pending · Demo Mode Active:</strong> UI localization across all
+            16 languages (including Urdu RTL) works offline with zero API keys. Translation preview
+            returns clearly labelled sample text until <code className="font-mono">GEMINI_API_KEY</code>{' '}
+            is added on the backend.
           </div>
         )}
 
-        {/* Supported 16 Languages Quick Switcher */}
         <div className="mt-4">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">
             Global Dashboard Language (Click any language to localize entire platform, incl. Urdu RTL):
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Supported dashboard languages">
             {SUPPORTED_LANGUAGES.map((lang) => {
               const active = lang.code === globalLanguage;
               return (
                 <button
                   key={lang.code}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onChangeGlobalLanguage(lang.code)}
-                  className={`px-2.5 py-1 text-[11px] rounded border transition-colors ${
+                  className={`px-2.5 py-1 text-[11px] rounded border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                     active
                       ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600 font-semibold'
                       : 'bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -206,17 +164,20 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           </div>
         </div>
 
-        {/* Translation & Document Extraction Form */}
-        <form onSubmit={handleTranslate} className="mt-5 space-y-4">
+        <form onSubmit={handleTranslate} noValidate className="mt-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label
+                htmlFor={`${uid}-src-lang`}
+                className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              >
                 {t.common.inputLanguage}
               </label>
               <select
+                id={`${uid}-src-lang`}
                 value={sourceLang}
                 onChange={(e) => setSourceLang(e.target.value as 'auto' | LanguageCode)}
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 <option value="auto">{t.common.autoDetect}</option>
                 {SUPPORTED_LANGUAGES.map((l) => (
@@ -227,13 +188,17 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <label
+                htmlFor={`${uid}-tgt-lang`}
+                className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+              >
                 {t.common.outputLanguage}
               </label>
               <select
+                id={`${uid}-tgt-lang`}
                 value={targetLang}
                 onChange={(e) => setTargetLang(e.target.value as LanguageCode)}
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               >
                 {SUPPORTED_LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -243,18 +208,22 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+              <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Optional Document / Image (PDF, PNG, JPEG)
-              </label>
-              <label className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer flex items-center gap-2 truncate">
-                <FileUp className="w-3.5 h-3.5 shrink-0" />
+              </span>
+              <label
+                htmlFor={`${uid}-doc-upload`}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 focus-within:ring-2 focus-within:ring-blue-600 cursor-pointer flex items-center gap-2 truncate"
+              >
+                <FileUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {attachedFile ? attachedFile.fileName : 'Attach Document to Translate'}
                 </span>
                 <input
+                  id={`${uid}-doc-upload`}
                   type="file"
                   onChange={handleFileChange}
-                  className="hidden"
+                  className="sr-only"
                   accept=".png,.jpg,.jpeg,.webp,.pdf,.txt"
                 />
               </label>
@@ -263,28 +232,37 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor={`${uid}-source-text`}
+                className="text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Source Text or Document Instructions
               </label>
               <button
                 type="button"
+                aria-pressed={isRecording}
                 onClick={handleVoiceInput}
-                className={`px-2.5 py-1 text-[11px] font-medium rounded border inline-flex items-center gap-1.5 ${
+                className={`px-2.5 py-1 text-[11px] font-medium rounded border inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   isRecording
                     ? 'bg-red-600 text-white border-red-600'
                     : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
                 }`}
               >
-                {isRecording ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+                {isRecording ? (
+                  <MicOff className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Mic className="w-3 h-3" aria-hidden="true" />
+                )}
                 {isRecording ? t.common.stopVoice : t.common.recordVoice}
               </button>
             </div>
             <textarea
+              id={`${uid}-source-text`}
               dir={sourceDir}
               rows={4}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+              className="w-full px-3.5 py-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
 
@@ -292,9 +270,9 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 inline-flex items-center gap-2"
+              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-md hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
-              <Play className="w-3.5 h-3.5" />
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
               {loading
                 ? t.common.analyzing
                 : geminiConfigured === false
@@ -305,7 +283,7 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
               <button
                 type="button"
                 onClick={() => setAttachedFile(null)}
-                className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded px-2 py-1"
               >
                 Clear Attachment
               </button>
@@ -313,17 +291,22 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           </div>
         </form>
 
-        {error && (
-          <div className="mt-4 p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+        {displayError && (
+          <div
+            role="alert"
+            className="mt-4 p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200 flex items-center gap-2"
+          >
+            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{displayError}</span>
           </div>
         )}
       </div>
 
-      {/* Side-by-Side Original vs Translated Comparison */}
       {result && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <section
+          aria-label="Translation output comparison"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+        >
           {result.isDemo && (
             <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-mono">
               DEMO MODE — SAMPLE TRANSLATION PREVIEW (AI Integration Pending · Not live Gemini translation)
@@ -331,7 +314,7 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 text-xs">
             <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
-              <Languages className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <Languages className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span>Original vs Translated Comparison</span>
             </div>
             <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -363,9 +346,9 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
                 <button
                   type="button"
                   onClick={() => speakText(result.translatedText, targetLang)}
-                  className="px-2 py-0.5 text-[11px] border border-blue-300 dark:border-blue-700 rounded text-blue-700 dark:text-blue-300 inline-flex items-center gap-1"
+                  className="px-2 py-0.5 text-[11px] border border-blue-300 dark:border-blue-700 rounded text-blue-700 dark:text-blue-300 inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
-                  <Volume2 className="w-3 h-3" />
+                  <Volume2 className="w-3 h-3" aria-hidden="true" />
                   {t.common.speakOutput}
                 </button>
               </div>
@@ -386,10 +369,9 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
               <strong>Translation Notes / Ambiguity:</strong> {result.uncertaintyNotes}
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      {/* Centralized Translation Dictionary Inspector */}
       {showDictInspector && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 overflow-x-auto">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">

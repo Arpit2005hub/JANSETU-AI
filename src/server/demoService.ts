@@ -33,7 +33,7 @@ function routeDomainHeuristic(text: string, requested: 'auto' | DomainId): Domai
   if (/(flood|fire|sparking|trapped|earthquake|rescue|sos|emergency|112|ambulance|injured)/.test(lower)) {
     return 'emergency';
   }
-  if (/(crop|paddy|wheat|leaf|blight|kisan|dhaan|khet|pest|fertilizer|irrigation|farmer|soil)/.test(lower)) {
+  if (/(crop|paddy|wheat|leaf|blight|kisan|dhaan|khet|fasal|gehu|pest|fertilizer|irrigation|farmer|soil)/.test(lower)) {
     return 'agriculture';
   }
   if (/(traffic|jam|flyover|waterlogging|highway|road|accident|detour|signal|pothole)/.test(lower)) {

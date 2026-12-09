@@ -6,25 +6,8 @@ import {
   UploadedAttachment,
 } from '../types/assistant.ts';
 import { DomainId, ModalityId, VerificationStatus } from '../types/evaluation.ts';
-import { getGeminiClient, isSupportedModel } from './geminiClient.ts';
-
-const VALID_DOMAINS: DomainId[] = [
-  'healthcare',
-  'agriculture',
-  'traffic',
-  'emergency',
-  'civic',
-  'news',
-  'education',
-];
-
-const VALID_VERIFICATION_STATUSES: VerificationStatus[] = [
-  'VERIFIED_SOURCE',
-  'PARTIALLY_SUPPORTED',
-  'UNVERIFIED',
-  'CONFLICTING_INFORMATION',
-  'SOURCE_UNAVAILABLE',
-];
+import { VALID_DOMAINS, VALID_VERIFICATION_STATUSES } from './constants.ts';
+import { getGeminiClient, isSupportedModel, withTimeout } from './geminiClient.ts';
 
 const ASSISTANT_SCHEMA = {
   type: Type.OBJECT,
@@ -175,7 +158,7 @@ MULTILINGUAL & EVIDENCE RULES:
       .join('\n\n'),
   });
 
-  const response = await Promise.race([
+  const response = await withTimeout(
     ai.models.generateContent({
       model,
       contents: { parts },
@@ -186,10 +169,9 @@ MULTILINGUAL & EVIDENCE RULES:
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     }),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Upstream Gemini request timed out after 20000 ms')), 20000),
-    ),
-  ]);
+    20000,
+    'Upstream Gemini request timed out after 20000 ms',
+  );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
   const raw = JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;
@@ -345,7 +327,7 @@ export async function translateWithGemini(params: {
     text: `Source language hint: ${sourceLabel}\nTarget language: ${targetLabel}\n\nText or Document Instruction:\n${params.text}`,
   });
 
-  const response = await Promise.race([
+  const response = await withTimeout(
     ai.models.generateContent({
       model,
       contents: { parts },
@@ -357,10 +339,9 @@ export async function translateWithGemini(params: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       },
     }),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Upstream Gemini translation timed out after 20000 ms')), 20000),
-    ),
-  ]);
+    20000,
+    'Upstream Gemini translation timed out after 20000 ms',
+  );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
   const parsed = JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;

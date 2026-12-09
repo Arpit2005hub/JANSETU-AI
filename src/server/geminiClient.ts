@@ -37,3 +37,39 @@ export const SUPPORTED_EVALUATION_MODELS = [
 export function isSupportedModel(model: string): boolean {
   return SUPPORTED_EVALUATION_MODELS.some((m) => m.id === model);
 }
+
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  timeoutMessage: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+export function getEnvironmentDiagnostics(): {
+  port: number;
+  nodeEnv: string;
+  geminiConfigured: boolean;
+  supabaseConfigured: boolean;
+  appUrl?: string;
+} {
+  return {
+    port: Number(process.env.PORT) || 3000,
+    nodeEnv: process.env.NODE_ENV || 'development',
+    geminiConfigured: hasGeminiApiKey(),
+    supabaseConfigured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY),
+    appUrl: process.env.APP_URL?.trim() || undefined,
+  };
+}

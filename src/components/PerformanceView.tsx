@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { Play, RefreshCw } from 'lucide-react';
 import { TelemetrySummary } from './PlatformOverviewView';
+import { runPerformanceBenchmark } from '../lib/apiClient';
 import {
   DEFAULT_PERFORMANCE_TARGETS,
   EvaluationRun,
@@ -48,6 +49,12 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
   onAddPerfResult,
   geminiConfigured,
 }) => {
+  const probeCheckboxId = useId();
+  const avgLatencyId = useId();
+  const p95LatencyId = useId();
+  const maxFailureId = useId();
+  const maxCostId = useId();
+
   const [targets, setTargets] = useState<PerformanceTargets>(
     DEFAULT_PERFORMANCE_TARGETS,
   );
@@ -65,23 +72,14 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
     setRunningProfile(profile);
     setError(null);
     try {
-      const res = await fetch('/api/performance/run-benchmark', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          profile,
-          includeLiveGeminiProbe,
-          targets,
-        }),
+      const data = await runPerformanceBenchmark({
+        profile,
+        includeLiveGeminiProbe,
+        targets,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Benchmark failed');
-      } else {
-        onAddPerfResult(data as PerformanceBenchmarkProfileResult);
-      }
+      onAddPerfResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Network error');
+      setError(err instanceof Error ? err.message : 'Benchmark failed');
     } finally {
       setRunningProfile(null);
     }
@@ -225,13 +223,17 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
               Execute real concurrent HTTP pipeline benchmarks and optional live Gemini latency probes against configurable SLA thresholds.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+          <label
+            htmlFor={probeCheckboxId}
+            className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer"
+          >
             <input
+              id={probeCheckboxId}
               type="checkbox"
               checked={includeLiveGeminiProbe}
               disabled={geminiConfigured === false}
               onChange={(e) => setIncludeLiveGeminiProbe(e.target.checked)}
-              className="rounded border-slate-300 text-slate-900"
+              className="rounded border-slate-300 text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
             Include Live Gemini Upstream Probe (2 calls/benchmark)
           </label>
@@ -239,50 +241,66 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
 
         <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label
+              htmlFor={avgLatencyId}
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1"
+            >
               Target Avg Latency (ms)
             </label>
             <input
+              id={avgLatencyId}
               type="number"
               value={targets.maxAvgLatencyMs}
               onChange={(e) =>
                 setTargets({ ...targets, maxAvgLatencyMs: Number(e.target.value) || 0 })
               }
-              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label
+              htmlFor={p95LatencyId}
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1"
+            >
               Target P95 Latency (ms)
             </label>
             <input
+              id={p95LatencyId}
               type="number"
               value={targets.maxP95LatencyMs}
               onChange={(e) =>
                 setTargets({ ...targets, maxP95LatencyMs: Number(e.target.value) || 0 })
               }
-              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label
+              htmlFor={maxFailureId}
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1"
+            >
               Max Failure Rate (%)
             </label>
             <input
+              id={maxFailureId}
               type="number"
               step="0.5"
               value={targets.maxFailureRatePct}
               onChange={(e) =>
                 setTargets({ ...targets, maxFailureRatePct: Number(e.target.value) || 0 })
               }
-              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label
+              htmlFor={maxCostId}
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1"
+            >
               Max Cost / Request (USD)
             </label>
             <input
+              id={maxCostId}
               type="number"
               step="0.001"
               value={targets.maxCostPerRequestUsd}
@@ -292,7 +310,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
                   maxCostPerRequestUsd: Number(e.target.value) || 0,
                 })
               }
-              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
         </div>
@@ -316,9 +334,9 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
                 type="button"
                 disabled={runningProfile !== null}
                 onClick={() => runProfile(bp.id)}
-                className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-900 dark:bg-blue-600 text-white rounded hover:bg-slate-800 dark:hover:bg-blue-500 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <Play className="w-3 h-3" />
+                <Play className="w-3 h-3" aria-hidden="true" />
                 {runningProfile === bp.id ? 'Running...' : 'Run'}
               </button>
             </div>
@@ -326,7 +344,10 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({
         </div>
 
         {error && (
-          <div className="mt-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded text-xs text-red-800 dark:text-red-200">
+          <div
+            role="alert"
+            className="mt-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded text-xs text-red-800 dark:text-red-200"
+          >
             {error}
           </div>
         )}
