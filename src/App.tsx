@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -217,6 +217,10 @@ export default function App() {
   const langMeta = getLanguageMeta(language);
   const mobileNavId = useId();
   const notifPanelId = useId();
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement>(null);
+  const wasMobileMenuOpenRef = useRef(false);
 
   // Apply RTL/LTR & Dark Mode on document root
   useEffect(() => {
@@ -230,13 +234,42 @@ export default function App() {
     localStorage.setItem(STORAGE_THEME_KEY, theme);
   }, [theme]);
 
-  // Close mobile drawer or notifications panel via Escape key
+  // Manage mobile drawer focus on open/close (WCAG 2.2 AA dialog focus management)
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      wasMobileMenuOpenRef.current = true;
+      mobileCloseBtnRef.current?.focus();
+    } else if (wasMobileMenuOpenRef.current) {
+      wasMobileMenuOpenRef.current = false;
+      menuTriggerRef.current?.focus();
+    }
+  }, [mobileMenuOpen]);
+
+  // Close mobile drawer or notifications panel via Escape key + trap Tab inside mobile drawer
   useEffect(() => {
     if (!mobileMenuOpen && !notifOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMobileMenuOpen(false);
         setNotifOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && mobileMenuOpen && mobileDrawerRef.current) {
+        const focusable = Array.from(
+          mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -554,7 +587,10 @@ export default function App() {
       </a>
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-64 bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 shrink-0 no-print">
+      <aside
+        aria-hidden={mobileMenuOpen || undefined}
+        className="hidden lg:flex lg:flex-col w-64 bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 shrink-0 no-print"
+      >
         <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-md bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center font-mono text-xs font-bold shrink-0">
@@ -577,6 +613,7 @@ export default function App() {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div
+          ref={mobileDrawerRef}
           id={mobileNavId}
           role="dialog"
           aria-modal="true"
@@ -594,6 +631,7 @@ export default function App() {
                 JANSETU AI
               </span>
               <button
+                ref={mobileCloseBtnRef}
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation"
@@ -608,11 +646,12 @@ export default function App() {
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div aria-hidden={mobileMenuOpen || undefined} className="flex-1 flex flex-col min-w-0">
         {/* Top Bar Contract */}
         <header className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-3 shrink-0 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              ref={menuTriggerRef}
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation"

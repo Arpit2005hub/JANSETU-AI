@@ -549,11 +549,11 @@ export function validateEvaluateLiveBody(
   }
 
   const modalityRaw = b.modality ?? 'text';
-  if (typeof modalityRaw !== 'string') {
+  if (typeof modalityRaw !== 'string' || !VALID_MODALITIES.includes(modalityRaw as ModalityId)) {
     return {
       ok: false,
       status: 400,
-      error: 'modality must be a string.',
+      error: `Invalid modality: ${String(modalityRaw)}`,
       errorType: 'VALIDATION_MODALITY',
     };
   }
@@ -595,15 +595,11 @@ export function validateEvaluateLiveBody(
       ? b.promptVersion.trim().slice(0, 64)
       : undefined;
 
-  const modality: ModalityId = VALID_MODALITIES.includes(modalityRaw as ModalityId)
-    ? (modalityRaw as ModalityId)
-    : 'text';
-
   return {
     ok: true,
     data: {
       inputText,
-      modality,
+      modality: modalityRaw as ModalityId,
       contextNotes,
       fileData,
       model,

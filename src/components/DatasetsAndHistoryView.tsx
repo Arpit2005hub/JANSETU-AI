@@ -516,33 +516,41 @@ export const DatasetsAndHistoryView: React.FC<DatasetsAndHistoryViewProps> = ({
           </form>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-          <select
-            aria-label="Filter dataset provenance"
-            value={provenanceFilter}
-            onChange={(e) => setProvenanceFilter(e.target.value as 'ALL' | DatasetProvenance)}
-            className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200"
-          >
-            <option value="ALL">All Provenance Types</option>
-            <option value="SYNTHETIC">SYNTHETIC</option>
-            <option value="EXPERT_REVIEWED">EXPERT_REVIEWED</option>
-            <option value="EDGE_CASE">EDGE_CASE</option>
-            <option value="REGRESSION">REGRESSION</option>
-            <option value="MANUAL_UPLOAD">MANUAL_UPLOAD</option>
-          </select>
-          <select
-            aria-label="Filter dataset domain"
-            value={domainFilter}
-            onChange={(e) => setDomainFilter(e.target.value as 'ALL' | DomainId)}
-            className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200"
-          >
-            <option value="ALL">All 7 Domains</option>
-            {(Object.keys(DOMAIN_META) as DomainId[]).map((d) => (
-              <option key={d} value={d}>
-                {DOMAIN_META[d].shortLabel}
-              </option>
-            ))}
-          </select>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter dataset provenance"
+              value={provenanceFilter}
+              onChange={(e) => setProvenanceFilter(e.target.value as 'ALL' | DatasetProvenance)}
+              className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200"
+            >
+              <option value="ALL">All Provenance Types</option>
+              <option value="SYNTHETIC">SYNTHETIC</option>
+              <option value="EXPERT_REVIEWED">EXPERT_REVIEWED</option>
+              <option value="EDGE_CASE">EDGE_CASE</option>
+              <option value="REGRESSION">REGRESSION</option>
+              <option value="MANUAL_UPLOAD">MANUAL_UPLOAD</option>
+            </select>
+            <select
+              aria-label="Filter dataset domain"
+              value={domainFilter}
+              onChange={(e) => setDomainFilter(e.target.value as 'ALL' | DomainId)}
+              className="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200"
+            >
+              <option value="ALL">All 7 Domains</option>
+              {(Object.keys(DOMAIN_META) as DomainId[]).map((d) => (
+                <option key={d} value={d}>
+                  {DOMAIN_META[d].shortLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+            Synthetic: {cases.filter((c) => c.provenance === 'SYNTHETIC').length} · Expert-Reviewed:{' '}
+            {cases.filter((c) => c.provenance === 'EXPERT_REVIEWED').length} · Edge:{' '}
+            {cases.filter((c) => c.provenance === 'EDGE_CASE').length} · Regression/Manual:{' '}
+            {cases.filter((c) => c.provenance === 'REGRESSION' || c.provenance === 'MANUAL_UPLOAD').length}
+          </div>
         </div>
 
         <div className="mt-4 overflow-x-auto">

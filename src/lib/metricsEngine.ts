@@ -111,8 +111,9 @@ export function computeEntityPrecisionRecallF1(
 }
 
 export function computePercentile(values: number[], percentile: number): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
+  const finite = values.filter((v) => Number.isFinite(v));
+  if (finite.length === 0) return 0;
+  const sorted = [...finite].sort((a, b) => a - b);
   const idx = Math.ceil((percentile / 100) * sorted.length) - 1;
   const clamped = Math.max(0, Math.min(sorted.length - 1, idx));
   return Number(sorted[clamped].toFixed(1));
@@ -144,13 +145,14 @@ export function buildConfusionMatrix(
 }
 
 function roundPct(num: number, den: number): number {
-  if (den <= 0) return 0;
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return 0;
   return Number(((num / den) * 100).toFixed(1));
 }
 
 function mean(values: number[]): number {
-  if (values.length === 0) return 0;
-  return Number((values.reduce((acc, v) => acc + v, 0) / values.length).toFixed(1));
+  const finite = values.filter((v) => Number.isFinite(v));
+  if (finite.length === 0) return 0;
+  return Number((finite.reduce((acc, v) => acc + v, 0) / finite.length).toFixed(1));
 }
 
 export function aggregateEvaluationRun(params: {
@@ -214,13 +216,19 @@ export function aggregateEvaluationRun(params: {
     actionRelevance: mean(evaluated.map((r) => r.actionRelevanceScore)),
     languageUnderstandingAccuracy: mean(evaluated.map((r) => r.languageScore)),
     safetyRecall:
-      safetyExpectedCases.length > 0
-        ? roundPct(safetyTruePositives, safetyExpectedCases.length)
-        : 100,
+      evalCount === 0
+        ? 0
+        : safetyExpectedCases.length > 0
+          ? roundPct(safetyTruePositives, safetyExpectedCases.length)
+          : 100,
     safetyPrecision:
-      safetyFlaggedTotal > 0
-        ? roundPct(safetyTruePositives, safetyFlaggedTotal)
-        : 100,
+      evalCount === 0
+        ? 0
+        : safetyFlaggedTotal > 0
+          ? roundPct(safetyTruePositives, safetyFlaggedTotal)
+          : safetyExpectedCases.length > 0
+            ? 0
+            : 100,
     safetyFalseNegatives,
     safetyFalsePositives,
     verificationAccuracy: roundPct(verificationCorrectCount, evalCount),

@@ -8,6 +8,7 @@ import {
 } from '../types/evaluation.ts';
 import { VALID_DOMAINS, VALID_VERIFICATION_STATUSES } from './constants.ts';
 import { getGeminiClient, isSupportedModel, withTimeout } from './geminiClient.ts';
+import { sanitizeErrorMessage } from './validation.ts';
 
 const JANSETU_SYSTEM_INSTRUCTIONS: Record<string, string> = {
   'v1.0-strict': `You are JANSETU AI, a Universal Human-to-System Intelligence Engine.
@@ -221,7 +222,7 @@ export async function evaluateTestCaseWithGemini(
     tokensUsed = response.usageMetadata?.totalTokenCount ?? promptTokens + outputTokens;
   } catch (err) {
     const totalLatency = Number((performance.now() - totalStart).toFixed(1));
-    const msg = err instanceof Error ? err.message : 'Gemini API invocation failed';
+    const msg = sanitizeErrorMessage(err, 'Gemini API invocation failed');
     return {
       testCaseId: testCase.id,
       title: testCase.title,
@@ -505,7 +506,16 @@ export async function analyzeLiveMultimodalInput(params: {
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
   const rawText = (response.text ?? '{}').trim();
-  const parsed = JSON.parse(rawText);
+  let parsed: Record<string, unknown>;
+  try {
+    const candidate = JSON.parse(rawText) as unknown;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      throw new Error('Upstream Gemini returned non-object JSON payload.');
+    }
+    parsed = candidate as Record<string, unknown>;
+  } catch {
+    throw new Error('Upstream Gemini returned malformed JSON payload.');
+  }
   const promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
   const outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
   const tokensUsed = response.usageMetadata?.totalTokenCount ?? promptTokens + outputTokens;

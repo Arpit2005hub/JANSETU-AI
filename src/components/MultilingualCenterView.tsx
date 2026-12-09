@@ -325,19 +325,19 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div
               dir={sourceDir}
-              className="p-4 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+              className="p-4 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-w-0"
             >
               <div className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 mb-2">
                 EXTRACTED ORIGINAL ({result.detectedLanguage})
               </div>
-              <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+              <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
                 {result.extractedOriginalText}
               </p>
             </div>
 
             <div
               dir={targetDir}
-              className="p-4 rounded-md bg-blue-50/40 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900"
+              className="p-4 rounded-md bg-blue-50/40 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 min-w-0"
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] font-mono font-semibold text-blue-700 dark:text-blue-400">
@@ -352,7 +352,7 @@ export const MultilingualCenterView: React.FC<MultilingualCenterViewProps> = ({
                   {t.common.speakOutput}
                 </button>
               </div>
-              <p className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
+              <p className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words leading-relaxed">
                 {result.translatedText}
               </p>
             </div>

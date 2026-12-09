@@ -89,13 +89,17 @@ JANSETU AI starts and runs cleanly **without any external API keys**. When `GEMI
    ```
 2. **Environment variables** (optional — `.env.example`):
    - `GEMINI_API_KEY`: Optional on backend; enables live Gemini AI when configured later.
+   - `APP_URL`: Canonical origin of the deployed application (automatically added to CORS allowlist).
+   - `ALLOWED_ORIGINS`: Optional comma-separated list of additional trusted CORS origins (e.g., `https://staging.example.com`). Arbitrary wildcard subdomains are not trusted in production; `localhost` is permitted only when `NODE_ENV !== 'production'`.
    - `PORT`: Server port (automatically provided by hosts such as Render; defaults to `3000`).
-3. **Run type-check, tests & Firestore rules lint**:
+3. **Run type-check, tests, Firestore rules lint, and production dependency audit**:
    ```bash
    npm run lint
    npm test
    npx eslint firestore.rules
+   npm audit --omit=dev --audit-level=critical
    ```
+   (GitHub Actions CI enforces `npm ci`, `npm run lint`, `npm test`, `npx eslint firestore.rules`, `npm audit --omit=dev --audit-level=critical`, and `npm run build` on pushes and PRs to `main`.)
 4. **Start development server**:
    ```bash
    npm run dev

@@ -52,6 +52,7 @@ export interface CreateAppOptions {
   enableFrontendMiddleware?: boolean;
   defaultPort?: number;
   getLoopbackBaseUrl?: () => string;
+  apiRateLimitMax?: number;
 }
 
 class BoundedTtlStore {
@@ -113,6 +114,11 @@ class SlidingWindowRateLimiter {
           this.buckets.set(k, fresh);
         }
       }
+      while (this.buckets.size >= this.maxBuckets) {
+        const oldestKey = this.buckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.buckets.delete(oldestKey);
+      }
     }
     const existing = (this.buckets.get(key) ?? []).filter((ts) => now - ts < this.windowMs);
     existing.push(now);
@@ -125,28 +131,68 @@ class SlidingWindowRateLimiter {
   }
 }
 
-function isOriginAllowed(origin: string | undefined): boolean {
-  if (!origin) return true;
-  const appUrl = process.env.APP_URL?.trim();
-  if (appUrl && origin === appUrl.replace(/\/$/, '')) return true;
-  try {
-    const parsed = new URL(origin);
-    if (
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname.endsWith('.onrender.com') ||
-      parsed.hostname.endsWith('.run.app')
-    ) {
-      return true;
+export function parseTrustedOrigins(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  const origins = new Set<string>();
+  const candidates: string[] = [];
+
+  if (env.APP_URL) candidates.push(env.APP_URL);
+  if (env.RENDER_EXTERNAL_URL) candidates.push(env.RENDER_EXTERNAL_URL);
+  if (env.ALLOWED_ORIGINS) {
+    for (const entry of env.ALLOWED_ORIGINS.split(',')) {
+      candidates.push(entry);
     }
+  }
+
+  for (const raw of candidates) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'MY_APP_URL') continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        origins.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin URL entries
+    }
+  }
+
+  return origins;
+}
+
+export function isOriginAllowed(
+  origin: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (!origin) return true;
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
   } catch {
     return false;
   }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const trustedOrigins = parseTrustedOrigins(env);
+  if (trustedOrigins.has(parsed.origin)) {
+    return true;
+  }
+
+  if (
+    env.NODE_ENV !== 'production' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+  ) {
+    return true;
+  }
+
   return false;
 }
 
 export async function createApp(options: CreateAppOptions = {}): Promise<Express> {
   const app = express();
+  app.set('trust proxy', 1);
   const defaultPort = options.defaultPort ?? (Number(process.env.PORT) || 3000);
   const resolveLoopbackUrl = (req: Request): string => {
     if (options.getLoopbackBaseUrl) return options.getLoopbackBaseUrl();
@@ -157,7 +203,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
 
   // In-memory bounded sliding-window limiters, idempotency cache & telemetry ring buffer
   const probeRateLimiter = new SlidingWindowRateLimiter(10_000, 5);
-  const apiRateLimiter = new SlidingWindowRateLimiter(60_000, 120);
+  const apiRateLimiter = new SlidingWindowRateLimiter(60_000, options.apiRateLimitMax ?? 120);
   const idempotencyStore = new BoundedTtlStore(60_000, 2000);
   const telemetryBuffer: ApiTelemetryEntry[] = [];
 
@@ -193,14 +239,16 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 
     const origin = req.header('Origin');
-    if (origin && isOriginAllowed(origin)) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
+    if (origin) {
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, X-Idempotency-Key, X-Probe-Bucket',
-      );
+      if (isOriginAllowed(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Content-Type, Authorization, X-Idempotency-Key, X-Probe-Bucket',
+        );
+      }
     }
     if (req.method === 'OPTIONS') {
       return origin && !isOriginAllowed(origin) ? res.status(403).end() : res.status(204).end();
@@ -605,12 +653,20 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Express
     } catch (err) {
       const message = sanitizeErrorMessage(err, 'Live multimodal analysis failed');
       const isTimeout = message.toLowerCase().includes('timed out');
+      recordTelemetry({
+        endpoint: '/api/evaluate/live',
+        method: 'POST',
+        statusCode: isTimeout ? 504 : 500,
+        latencyMs: Number((performance.now() - reqStart).toFixed(1)),
+        success: false,
+        errorType: isTimeout ? 'UPSTREAM_TIMEOUT' : 'LIVE_EVAL_ERROR',
+      });
       return res.status(isTimeout ? 504 : 500).json({ error: message });
     }
   });
 
   // External Action Approval Gate (requires auth + explicit userApproved === true)
-  app.post('/api/external-action/dispatch', (req: Request, res: Response) => {
+  app.post('/api/external-action/dispatch', applyApiRateLimit, (req: Request, res: Response) => {
     const check = validateExternalActionRequest(req.header('Authorization'), req.body);
     if (check.ok === false) {
       return res.status(check.status).json({ error: check.error });

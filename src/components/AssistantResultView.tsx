@@ -172,26 +172,26 @@ export const AssistantResultView: React.FC<AssistantResultViewProps> = ({
 
           {showOriginalCompare ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div className="p-3.5 rounded-md bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-w-0">
                 <div className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
                   ORIGINAL ({record.result.understanding.detectedLanguage})
                 </div>
-                <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
                   {record.result.aiAnalysis.originalLanguageText}
                 </p>
               </div>
-              <div className="p-3.5 rounded-md bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
+              <div className="p-3.5 rounded-md bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 min-w-0">
                 <div className="text-[11px] font-mono font-semibold text-blue-700 dark:text-blue-400 mb-1.5">
                   TRANSLATED ({record.outputLanguage.toUpperCase()})
                 </div>
-                <p className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
+                <p className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words leading-relaxed">
                   {record.result.aiAnalysis.translatedOutput ||
                     record.result.aiAnalysis.responseText}
                 </p>
               </div>
             </div>
           ) : (
-            <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+            <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
               {record.result.aiAnalysis.responseText}
             </p>
           )}

@@ -459,7 +459,7 @@ export const PlatformOverviewView: React.FC<PlatformOverviewViewProps> = ({
                     className="flex items-start justify-between gap-3 text-slate-700 dark:text-slate-300"
                   >
                     <span className="truncate">{act.label}</span>
-                    <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
                       {act.time}
                     </span>
                   </li>

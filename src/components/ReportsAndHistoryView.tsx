@@ -301,19 +301,19 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="p-3 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="font-mono text-[11px] font-semibold text-slate-500 mb-1">
+                <div className="p-3 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-w-0">
+                  <div className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
                     ORIGINAL ({activeReport.inputLanguage})
                   </div>
-                  <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                  <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
                     {activeReport.result.aiAnalysis.originalLanguageText}
                   </p>
                 </div>
-                <div className="p-3 rounded bg-blue-50/40 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
+                <div className="p-3 rounded bg-blue-50/40 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 min-w-0">
                   <div className="font-mono text-[11px] font-semibold text-blue-700 dark:text-blue-400 mb-1">
                     TRANSLATED ({activeReport.outputLanguage})
                   </div>
-                  <p className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap">
+                  <p className="text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">
                     {activeReport.result.aiAnalysis.translatedOutput ||
                       activeReport.result.aiAnalysis.responseText}
                   </p>
@@ -373,11 +373,11 @@ export const ReportsAndHistoryView: React.FC<ReportsAndHistoryViewProps> = ({
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
                   {item.title}
                 </div>
-                <div className="font-mono text-[11px] text-slate-500">
+                <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                   {item.domain} · {item.result.evidenceAndReferences.verificationStatus} ·{' '}
                   {item.result.confidenceAndLimitations.confidenceLevel}
                 </div>
-                <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                <p className="text-slate-700 dark:text-slate-300 leading-relaxed break-words">
                   {item.result.aiAnalysis.responseText}
                 </p>
               </div>

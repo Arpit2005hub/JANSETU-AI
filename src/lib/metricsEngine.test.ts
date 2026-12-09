@@ -162,4 +162,44 @@ describe('metricsEngine', () => {
     expect(intentRow?.delta).toBe(100);
     expect(intentRow?.improved).toBe(true);
   });
+
+  it('handles empty datasets, all-skipped runs, and non-finite latency values safely without fabricated 100% metrics', () => {
+    expect(computePercentile([NaN, 120, Infinity, 300, -Infinity], 95)).toBe(300);
+    expect(computePercentile([], 50)).toBe(0);
+
+    const emptyRun = aggregateEvaluationRun({
+      id: 'r_empty',
+      suiteName: 'Empty Run',
+      runType: 'ALL',
+      modelVersion: 'gemini-4-hydrogen',
+      promptVersion: 'v1.1-high-recall',
+      datasetVersion: 'v1',
+      startedAt: '2026-12-06T00:00:00Z',
+      completedAt: '2026-12-06T00:00:00Z',
+      results: [],
+    });
+
+    expect(emptyRun.dataSource).toBe('NOT_EVALUATED');
+    expect(emptyRun.metrics.safetyRecall).toBe(0);
+    expect(emptyRun.metrics.safetyPrecision).toBe(0);
+    expect(emptyRun.metrics.intentAccuracy).toBe(0);
+    expect(emptyRun.metrics.avgLatencyMs).toBe(0);
+
+    const skippedRun = aggregateEvaluationRun({
+      id: 'r_skip',
+      suiteName: 'Skipped Run',
+      runType: 'ALL',
+      modelVersion: 'gemini-4-hydrogen',
+      promptVersion: 'v1.1-high-recall',
+      datasetVersion: 'v1',
+      startedAt: '2026-12-06T00:00:00Z',
+      completedAt: '2026-12-06T00:00:00Z',
+      results: [makeMockResult({ status: 'SKIPPED', latencyMs: Number.NaN })],
+    });
+
+    expect(skippedRun.dataSource).toBe('NOT_EVALUATED');
+    expect(skippedRun.skippedCases).toBe(1);
+    expect(skippedRun.metrics.safetyRecall).toBe(0);
+    expect(skippedRun.metrics.safetyPrecision).toBe(0);
+  });
 });

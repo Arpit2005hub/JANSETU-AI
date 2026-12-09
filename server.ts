@@ -25,7 +25,19 @@ async function startServer() {
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}; closing HTTP server cleanly.`);
-    server.close(() => process.exit(0));
+    const forceTimer = setTimeout(() => {
+      console.error('Forced server exit after graceful shutdown timeout.');
+      process.exit(1);
+    }, 5000);
+    forceTimer.unref();
+
+    server.close(() => {
+      clearTimeout(forceTimer);
+      process.exit(0);
+    });
+    if (typeof server.closeIdleConnections === 'function') {
+      server.closeIdleConnections();
+    }
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

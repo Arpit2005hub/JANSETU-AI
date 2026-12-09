@@ -95,6 +95,22 @@ function getLanguageName(code: string): string {
   return found ? `${found.name} (${found.nativeName})` : code;
 }
 
+function parseGeminiJsonObject(rawText: string | undefined): Record<string, unknown> {
+  const trimmed = (rawText ?? '').trim();
+  if (!trimmed) {
+    throw new Error('Upstream Gemini returned an empty response payload.');
+  }
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Upstream Gemini returned non-object JSON payload.');
+    }
+    return parsed as Record<string, unknown>;
+  } catch {
+    throw new Error('Upstream Gemini returned malformed JSON payload.');
+  }
+}
+
 export async function runUniversalAssistant(params: {
   inputText: string;
   modality: ModalityId;
@@ -174,7 +190,7 @@ MULTILINGUAL & EVIDENCE RULES:
   );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
-  const raw = JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;
+  const raw = parseGeminiJsonObject(response.text);
 
   const promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
   const outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
@@ -344,7 +360,7 @@ export async function translateWithGemini(params: {
   );
 
   const latencyMs = Number((performance.now() - start).toFixed(1));
-  const parsed = JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;
+  const parsed = parseGeminiJsonObject(response.text);
   const promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
   const outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
   const tokensUsed = response.usageMetadata?.totalTokenCount ?? promptTokens + outputTokens;

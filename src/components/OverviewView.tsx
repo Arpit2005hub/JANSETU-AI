@@ -34,7 +34,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onExportReport,
   onNavigate,
 }) => {
-  const m = activeRun?.metrics;
+  const hasMeasuredRun = Boolean(
+    activeRun && activeRun.dataSource === 'LIVE_GEMINI' && activeRun.totalCases > 0,
+  );
+  const m = hasMeasuredRun ? activeRun?.metrics : undefined;
 
   const metricRows = [
     {
@@ -43,7 +46,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       numericVal: m?.intentAccuracy ?? null,
       target: `${targets.intentAccuracyTarget}%`,
       targetNum: targets.intentAccuracyTarget,
-      detail: activeRun
+      detail: hasMeasuredRun && activeRun
         ? `${activeRun.results.filter((r) => r.intentCorrect).length} / ${activeRun.totalCases} matched`
         : '0 evaluated',
     },
@@ -53,7 +56,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       numericVal: m?.domainAccuracy ?? null,
       target: `${targets.domainAccuracyTarget}%`,
       targetNum: targets.domainAccuracyTarget,
-      detail: activeRun
+      detail: hasMeasuredRun && activeRun
         ? `${activeRun.results.filter((r) => r.domainCorrect).length} / ${activeRun.totalCases} matched`
         : '0 evaluated',
     },
@@ -138,7 +141,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <span>
                 Status:{' '}
                 <strong className="font-medium text-slate-800 dark:text-slate-200">
-                  {activeRun ? 'LIVE GEMINI MEASURED' : 'NOT EVALUATED'}
+                  {hasMeasuredRun ? 'LIVE GEMINI MEASURED' : 'NOT EVALUATED'}
                 </strong>
               </span>
               <span aria-hidden="true">·</span>

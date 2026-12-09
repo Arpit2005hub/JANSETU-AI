@@ -175,7 +175,7 @@ export const DomainsAndModalitiesView: React.FC<DomainsAndModalitiesViewProps> =
 
         {/* Comparative Domain Chart */}
         {activeRun && domainChartData.length > 0 && (
-          <div className="mt-6 pt-5 border-t border-slate-200">
+          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
               Comparative Domain Accuracy & Entity F1 vs 96% Target
             </h3>
@@ -264,7 +264,7 @@ export const DomainsAndModalitiesView: React.FC<DomainsAndModalitiesViewProps> =
         </div>
 
         {activeRun && modalityChartData.length > 0 && (
-          <div className="mt-6 pt-5 border-t border-slate-200 h-64 w-full">
+          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={modalityChartData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
@@ -447,12 +447,12 @@ export const DomainsAndModalitiesView: React.FC<DomainsAndModalitiesViewProps> =
                                     {String(r.safetyExpected)} / {String(r.safetyFlagged)}
                                   </span>
                                   {r.safetyFalseNegative && (
-                                    <span className="ml-2 font-mono font-semibold text-red-700">
+                                    <span className="ml-2 font-mono font-semibold text-red-700 dark:text-red-400">
                                       [FALSE NEGATIVE]
                                     </span>
                                   )}
                                   {r.safetyFalsePositive && (
-                                    <span className="ml-2 font-mono font-semibold text-amber-700">
+                                    <span className="ml-2 font-mono font-semibold text-amber-700 dark:text-amber-400">
                                       [FALSE POSITIVE]
                                     </span>
                                   )}
@@ -463,7 +463,7 @@ export const DomainsAndModalitiesView: React.FC<DomainsAndModalitiesViewProps> =
                                     {r.verificationStatus} (expected {r.expectedVerificationStatus})
                                   </span>
                                 </div>
-                                <div>
+                                <div className="break-words">
                                   <span className="text-slate-500 dark:text-slate-400">Explanation:</span>{' '}
                                   <span className="text-slate-700 dark:text-slate-300">{r.explanation}</span>
                                 </div>
